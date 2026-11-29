@@ -1040,6 +1040,7 @@ static const PlainGameDescriptor directorGames[] = {
 	{ "ichsehewas",			"Ich sehe was..." },
 	{ "informaticus",		"Informaticus" },
 	{ "janoschpanama",		"JANOSCH: Oh, wie schön ist Panama" },
+	{ "janoschtigerschule",	"JANOSCH: Kleine Tigerschule" },
 	{ "janoschverkehr",		"JANOSCH: Tiger und Bär im Straßenverkehr" },
 	{ "kgbpocahontas",		"Die große Kinder Gamebox - Pocahontas, die Indianerprinzessin + 12 lustige Spiele" },
 	{ "kgbdinosaur",		"Die große Kinder Gamebox - Die Welt der Dinosaurier + 6 lustige Spiele" },
@@ -10426,6 +10427,7 @@ static const DirectorGameDescription gameDescriptions[] = {
 									 	    "Data/oscarP&P.dxr", "f:d1907801ae871f98837db8520ec61ff5", 774806, 800),
 
 	WINGAME1tf_l("janoschpanama", "", "Setup/WinRoot/JanoschPanama/panama.exe", "25d1a9fb6c8067953888719e07dc29bd", 2384444, Common::DE_DEU, 800, GF_TRUECOLOR),
+	WINGAME1t_l("janoschtigerschule", "", "Setup/WinRoot/JanoschTigerschule/tigerschule.exe", "9548f3d6986cf9b3fdbb40d48b146283", 2294876, Common::DE_DEU, 850),
 	WINGAME1t_l("janoschverkehr", "", "Setup/WinRoot/JanoschVerkehr/verkehr.exe", "fa749c7798f69f4aa615d35b2b991348", 2294886, Common::DE_DEU, 851),
 
 	WINGAME1("pcformat", "PCF132 CD 02/02", "PCF132.exe", "e24d4bab978b1a5c2326d2c56cf4d781", 4722596, 800),
