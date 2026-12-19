@@ -30,6 +30,8 @@
 #include "director/castmember/bitmap.h"
 #include "director/movie.h"
 #include "director/picture.h"
+#include "director/score.h"
+#include "director/channel.h"
 #include "director/window.h"
 #include "director/lingo/lingo-ast.h"
 #include "director/lingo/lingo-code.h"
@@ -2318,6 +2320,34 @@ void TimeoutObject::tick(uint32 now) {
 		int frame = g_lingo->_state->callstack.size();
 		LC::call(sym, 1, false);
 		g_lingo->execute(frame);
+		return;
+	}
+
+	// A sprite as the target: Director hands the call to the sprite's
+	// behaviours, each with itself as `me`, the way sendSprite does. Kommissar
+	// Kugelblitz arms `timeout("ZoomObject").new(500, #mKillBild, pSpr)` with
+	// pSpr = sprite(107) to take the enlarged picture of a picked-up item away
+	// again; called as a movie handler without `me`, mKillBild could not reach
+	// its own properties, and the lens or the decoder stayed on screen.
+	if (_target.type == SPRITEREF) {
+		Movie *movie = g_director->getCurrentMovie();
+		Score *score = movie ? movie->getScore() : nullptr;
+		Channel *channel = score ? score->getChannelById(_target.u.i) : nullptr;
+		if (!channel)
+			return;
+		// The handler may change the sprite, and with it the instance list
+		Common::Array<Datum> instances = channel->_scriptInstanceList;
+		for (uint i = 0; i < instances.size(); i++) {
+			if (instances[i].type != OBJECT || !instances[i].u.obj)
+				continue;
+			Symbol sym = instances[i].u.obj->getMethod(_timeoutHandler);
+			if (sym.type != HANDLER)
+				continue;
+			g_lingo->push(instances[i]);
+			int frame = g_lingo->_state->callstack.size();
+			LC::call(sym, 1, false);
+			g_lingo->execute(frame);
+		}
 		return;
 	}
 
