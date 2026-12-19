@@ -218,6 +218,7 @@ public:
 
 	uint16 _currentHiliteChannelId;
 	uint16 _lastEnteredChannelId;
+	void updateEnteredChannel(uint16 spriteId);
 
 	int _lastTimeOut;
 	int _timeOutLength;

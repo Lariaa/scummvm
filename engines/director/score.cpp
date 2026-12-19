@@ -341,6 +341,9 @@ void Score::step() {
 				_movie->processEvent(kEventIdle);
 
 			if (_version >= kFileVer600) {
+				// What the mouse did while a handler was running
+				_movie->updateEnteredChannel(_movie->_currentHoveredSpriteId);
+
 				if (_movie->_currentHoveredSpriteId) {
 					_movie->processEvent(kEventMouseWithin, _movie->_currentHoveredSpriteId);
 				}

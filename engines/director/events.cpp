@@ -153,6 +153,32 @@ bool Window::processSysEvent(Common::Event &event) {
 	return flag;
 }
 
+// Tell the sprites that the mouse has come or gone
+void Movie::updateEnteredChannel(uint16 spriteId) {
+	if (spriteId == _lastEnteredChannelId)
+		return;
+
+	// Not into the middle of a running handler; Score::step() makes up for it.
+	// Kommissar Kugelblitz walks to the pier in one long handler, and the mouse
+	// leaving the edge of the stage meanwhile called the one that stops him.
+	if (!_lingo->_state->callstack.empty())
+		return;
+
+	// Record where the mouse now is *before* dispatching, because
+	// processEvent() runs the handler here and now, and Lingo::execute()
+	// pumps system events every hundred opcodes. A handler long enough
+	// to reach that pump would otherwise land back here with the old
+	// channel still recorded and fire the same mouseLeave again, without
+	// end.
+	uint16 leaving = _lastEnteredChannelId;
+	_lastEnteredChannelId = spriteId;
+
+	if (leaving)
+		processEvent(kEventMouseLeave, leaving);
+	if (spriteId)
+		processEvent(kEventMouseEnter, spriteId);
+}
+
 bool Movie::processSysEvent(Common::Event &event) {
 	// When in GUI message box is being shown, movie may record clicking on the message box as a movie event
 	// Make sure that these events (mouseUp, mouseDown) are not recorded in the movie
@@ -235,29 +261,7 @@ bool Movie::processSysEvent(Common::Event &event) {
 				if (g_system->getEventManager()->getButtonState() == 0)
 					return true;
 
-			// Record where the mouse now is *before* dispatching, because
-			// processEvent() runs the handler here and now, and Lingo::execute()
-			// pumps system events every hundred opcodes. A handler long enough
-			// to reach that pump would otherwise land back in this branch with
-			// the old channel still recorded and fire the same mouseLeave again,
-			// without end.
-			if (spriteId > 0) {
-				if (spriteId != _lastEnteredChannelId) {
-					uint16 leaving = _lastEnteredChannelId;
-					_lastEnteredChannelId = spriteId;
-
-					if (leaving)
-						processEvent(kEventMouseLeave, leaving);
-
-					processEvent(kEventMouseEnter, spriteId);
-				}
-			} else {
-				if (_lastEnteredChannelId) {
-					uint16 leaving = _lastEnteredChannelId;
-					_lastEnteredChannelId = 0;
-					processEvent(kEventMouseLeave, leaving);
-				}
-			}
+			updateEnteredChannel(spriteId);
 		}
 		return result;
 
