@@ -49,6 +49,56 @@ MacTextCanvas::~MacTextCanvas() {
 	}
 }
 
+// Moves the last word of a line, which may run through several chunks, to a new
+// line after it. Returns false and changes nothing if the line ends with a space
+// or has no other word.
+bool MacTextCanvas::moveLastWord(int line, int indent) {
+	Common::Array<MacFontRun> &chunks = _text[line].chunks;
+
+	int splitChunk = -1, splitPos = -1;
+	bool wordFound = false;
+	for (int i = (int)chunks.size() - 1; i >= 0 && splitChunk == -1; i--) {
+		for (int pos = (int)chunks[i].text.size() - 1; pos >= 0; pos--) {
+			if (Common::isSpace(chunks[i].text[pos])) {
+				splitChunk = i;
+				splitPos = pos;
+				break;
+			}
+			wordFound = true;
+		}
+	}
+
+	if (splitChunk == -1 || !wordFound)
+		return false;
+
+	MacTextLine next;
+	next.indent = indent;
+
+	// The last chunk goes along even when it is empty, it has the format the
+	// text goes on with
+	MacFontRun rest = chunks[splitChunk];
+	rest.text = rest.text.substr(splitPos + 1);
+	if (!rest.text.empty())
+		next.chunks.push_back(rest);
+	for (uint i = splitChunk + 1; i < chunks.size(); i++)
+		next.chunks.push_back(chunks[i]);
+
+	// The space goes, as it does wherever a line is wrapped
+	chunks[splitChunk].text = chunks[splitChunk].text.substr(0, splitPos);
+	while ((int)chunks.size() > splitChunk + 1)
+		chunks.pop_back();
+	if (chunks.size() > 1 && chunks.back().text.empty())
+		chunks.pop_back();
+
+	_text[line].wordContinuation = false;
+	getLineWidth(line, true);
+
+	_text.insert_at(line + 1, next);
+	getLineWidth(line + 1, true);
+
+	return true;
+}
+
 // Adds the given string to the end of the last line/chunk
 // while observing the _canvas._maxWidth and keeping this chunk's
 // formatting
@@ -114,6 +164,23 @@ void MacTextCanvas::chopChunk(const Common::U32String &str, int *curLinePtr, int
 
 	for (int i = 0; i < (int)text.size(); i++) {
 		D(9, "** chopChunk result %d \"%s\"", i, toPrintable(text[i].encode()).c_str());
+	}
+
+	// A space that does not fit any more is dropped as the place to wrap at. At
+	// the end of the string that leaves no trace of it, and text in another
+	// format would go on right behind the last word.
+	if (Common::isSpace(str.lastChar()) && (text.back().empty() || !Common::isSpace(text.back().lastChar())))
+		text.back() += str.lastChar();
+
+	// Nothing of this string fits, not even its first word. If that only goes on
+	// with a word begun in another format, the line must not break between the
+	// two: take the beginning of the word along to the next line.
+	if (text.size() > 1 && text[0].empty() && !Common::isSpace(str[0]) && moveLastWord(curLine, indent)) {
+		curLine++;
+		chopChunk(str, &curLine, indent, maxWidth);
+		*curLinePtr = curLine;
+
+		return;
 	}
 
 	chunk->text += text[0];

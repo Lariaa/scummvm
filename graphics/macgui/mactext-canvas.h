@@ -209,6 +209,7 @@ public:
 	void debugPrint(const char *prefix = nullptr);
 
 private:
+	bool moveLastWord(int line, int indent);
 	void processTable(int line, int maxWidth);
 	void parsePicExt(const Common::U32String &ext, uint16 &w, uint16 &h, int defpercent);
 };
