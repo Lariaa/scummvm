@@ -173,6 +173,7 @@
 #include "director/lingo/xtras/b/bamac.h"
 #include "director/lingo/xtras/d/directos.h"
 #include "director/lingo/xtras/d/directsound.h"
+#include "director/lingo/xtras/d/dmmwindow.h"
 #include "director/lingo/xtras/d/displayres.h"
 #include "director/lingo/xtras/d/datetime.h"
 #include "director/lingo/xtras/d/directemail.h"
@@ -358,6 +359,7 @@ static const struct XLibProto {
 	XLIBDEF(DirectOSXtra,			kXtraObj,					500),	// D5
 	XLIBDEF(DirectsoundXtra,	kXtraObj,		500),	// D5
 	XLIBDEF(DisplayResXtra,			kXtraObj,					500),	// D5
+	XLIBDEF(DmmWindowXtra,		kXtraObj,				500),	// D5
 	XLIBDEF(DmFadeXtra,			kXtraObj,					500),	// D5
 	XLIBDEF(DrawXObj,			kXObj,			400),	// D4
 	XLIBDEF(ECDCtrlXObj,			kXObj,					400),	// D4
