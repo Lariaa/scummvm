@@ -1963,6 +1963,7 @@ static const PlainGameDescriptor directorGames[] = {
 	{ "mulanpresskit",		"Mulan Multimedia Press Kit" },
 	{ "stalker",			"S.T.A.L.K.E.R.: Shadow of Chernobyl" },
 	{ "thesims",			"The Sims Electronic Press Kit" },
+	{ "theviusraccoonus",	"Sly Cooper: Thievius Raccoonus" },
 	{ "vug2005",			"Vivendi Universal Games 2005 E3 DPK" },
 	{ "westwood",			"Westwood Studios Digital Press Kit 2000" },
 
@@ -9893,6 +9894,9 @@ static const DirectorGameDescription gameDescriptions[] = {
 	// Copies provided in The Daily Mirror
 	WINGAME2("thematrix", "", "Presentation.exe", "c1a2e8b7e41fa204009324a9c7db1030", 2212124,
 							  "intro.dir",        "ebe2cac80218c4933ecc609cd8ef27cc", 10368479, 700),
+
+	// A Flash game in a Director shell; its artwork needs more than 256 colours
+	WINGAME1tf_l("theviusraccoonus", "", "Thevius Raccoonus.exe", "ad0b8bdc988293c9bcfdd712c90a57f9", 10160258, Common::EN_ANY, 850, GF_TRUECOLOR),
 
 	WINGAME2_l("titomina", "", "MINA.EXE",	 "t:22d184d92a2cbf89a25fb340842005f9",  2642210,
 							   "PUEBLO.DXR", "f:c0fa4a38f797ff6efa454373a9195b01", 10141276, Common::ES_ESP, 700),
