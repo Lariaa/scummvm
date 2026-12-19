@@ -675,6 +675,19 @@ void MacTextCanvas::reallocSurface() {
 		delete _surface;
 		_surface = n;
 
+		// The masks have to keep up with the surface. A field that starts out
+		// empty gets all three without any height, and what is typed into it
+		// later stayed invisible wherever the glyph mask decides what is drawn.
+		ManagedSurface **masks[] = { &_charBoxMask, &_glyphMask };
+		for (int i = 0; i < ARRAYSIZE(masks); i++) {
+			ManagedSurface *mask = new ManagedSurface(_surface->w, _surface->h, Graphics::PixelFormat::createFormatCLUT8());
+			mask->clear(0);
+			mask->blitFrom(**masks[i], Common::Point(0, 0));
+
+			delete *masks[i];
+			*masks[i] = mask;
+		}
+
 		// same as shadow surface
 		if (_textShadow) {
 			ManagedSurface *newShadowSurface = new ManagedSurface(_maxWidth, _textMaxHeight, _wm->_pixelformat);
@@ -793,6 +806,8 @@ void MacTextCanvas::render(int from, int to) {
 
 	// Clear the screen
 	_surface->fillRect(Common::Rect(0, _text[from].y, _surface->w, _text[to].y + getLineHeight(to)), _tbgcolor);
+	_glyphMask->fillRect(Common::Rect(0, _text[from].y, _glyphMask->w, _text[to].y + getLineHeight(to)), 0);
+	_charBoxMask->fillRect(Common::Rect(0, _text[from].y, _charBoxMask->w, _text[to].y + getLineHeight(to)), 0);
 
 	// render the shadow surface;
 	if (_textShadow)
