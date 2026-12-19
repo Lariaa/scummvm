@@ -48,8 +48,17 @@ struct StyleRun {
 	TextStyle style;
 };
 
+// How the lines of a stretch of paragraphs are laid out
+struct ParagraphRun {
+	uint32 offset = 0;			// first character the format applies to
+	int lineHeight = 0;			// Lingo's fixedLineSpace, 0 for the font's own
+	Common::Array<int> tabStops;
+	int defaultTab = 0;
+};
+
 struct StyleRuns {
 	Common::Array<StyleRun> runs;
+	Common::Array<ParagraphRun> paragraphs;
 	byte bgR = 0xff, bgG = 0xff, bgB = 0xff;	// the member's own background
 	int align = 0;								// 0 left, 1 centre, 2 right
 };
@@ -71,6 +80,9 @@ public:
 	TextXtraCastMember(Cast *cast, uint16 castId, TextXtraCastMember &source);
 
 	CastMember *duplicate(Cast *cast, uint16 castId) override { return (CastMember *)(new TextXtraCastMember(cast, castId, *this)); }
+
+	using CastMember::getBbox;
+	Common::Rect getBbox(int16 currentWidth, int16 currentHeight) override;
 
 	void load() override;
 
@@ -111,6 +123,8 @@ public:
 	uint16 _scroll = 0;
 	// Whether the movie has declared the member itself editable
 	bool _editable = false;
+	// Lingo's boxType #fixed
+	bool _fixedBox = false;
 };
 
 } // End of namespace Director

@@ -423,6 +423,63 @@ static bool placeStyleRecords(const Common::Array<int32> &values,
 	return true;
 }
 
+// Where the paragraph records start. One is 56 values long, and 5 more for each
+// of its tab stops: value 30 counts them and they come right after it. Over
+// 2379 documents of Kommissar Kugelblitz, Biolab and Ritter Rost 2 that comes
+// out even in 2359; the others get an empty list here.
+enum {
+	kParagraphValues = 56,
+	kParagraphLineHeight = 8,
+	kParagraphTabCount = 30,
+	kTabValues = 5
+};
+
+static Common::Array<uint32> placeParagraphRecords(const Common::Array<int32> &values, uint32 count) {
+	Common::Array<uint32> starts;
+	uint32 pos = 0;
+
+	for (uint32 i = 0; i < count; i++) {
+		if (pos + kParagraphValues > values.size())
+			return Common::Array<uint32>();
+		int32 tabs = values[pos + kParagraphTabCount];
+		if (tabs < 0 || tabs > 32)
+			return Common::Array<uint32>();
+		starts.push_back(pos);
+		pos += kParagraphValues + tabs * kTabValues;
+	}
+
+	return pos == values.size() ? starts : Common::Array<uint32>();
+}
+
+// The line height and the tab stops of each run of paragraphs. The keys of the
+// decoder in Kommissar Kugelblitz are lettered by one text with a tab from key
+// to key and lines 39 pixels apart; without either all letters stood in a heap
+// in the corner of the keyboard.
+static void readParagraphRuns(const Common::Array<int32> &values, const Common::Array<uint32> &starts,
+		const Common::Array<int32> &runs, StyleRuns &out) {
+	for (uint32 i = 0; i + 1 < runs.size(); i += 2) {
+		if (runs[i] < 0 || runs[i + 1] < 0 || (uint32)runs[i + 1] >= starts.size())
+			continue;
+
+		uint32 pos = starts[runs[i + 1]];
+		ParagraphRun run;
+		run.offset = runs[i];
+		if (values[pos + kParagraphLineHeight] > 0 && values[pos + kParagraphLineHeight] < 1000)
+			run.lineHeight = values[pos + kParagraphLineHeight];
+
+		int32 tabs = values[pos + kParagraphTabCount];
+		uint32 tab = pos + kParagraphTabCount + 1;
+		for (int32 t = 0; t < tabs; t++, tab += kTabValues)
+			if (values[tab] != 0 && values[tab + 1] > 0)
+				run.tabStops.push_back(values[tab + 1]);
+		// They are stored in the order they were made
+		Common::sort(run.tabStops.begin(), run.tabStops.end());
+		run.defaultTab = CLIP<int32>(values[tab], 0, 1000);
+
+		out.paragraphs.push_back(run);
+	}
+}
+
 bool readXMEDStyles(const Common::Array<byte> &data, StyleRuns &out) {
 	Common::Array<Section> sections = readSections(data);
 	if (sections.empty())
@@ -469,10 +526,17 @@ bool readXMEDStyles(const Common::Array<byte> &data, StyleRuns &out) {
 	// points at -- not in the first record, which the probe showed staying at
 	// the default while the second one carried the change.
 	if (paraCount && paraValues.size() >= paraCount && paraRunValues.size() >= 2) {
-		uint32 paraSize = paraValues.size() / paraCount;
 		uint32 index = (uint32)MAX<int32>(0, paraRunValues[1]);
-		if (paraSize && index < paraCount)
-			out.align = paraValues[index * paraSize];
+		Common::Array<uint32> starts = placeParagraphRecords(paraValues, paraCount);
+		if (!starts.empty()) {
+			if (index < paraCount)
+				out.align = paraValues[starts[index]];
+			readParagraphRuns(paraValues, starts, paraRunValues, out);
+		} else {
+			uint32 paraSize = paraValues.size() / paraCount;
+			if (paraSize && index < paraCount)
+				out.align = paraValues[index * paraSize];
+		}
 	}
 
 	if (!styleCount || styleValues.size() < styleCount + 1)
@@ -759,6 +823,9 @@ TextXtraCastMember::TextXtraCastMember(Cast *cast, uint16 castId, XtraCastMember
 	const Common::Array<byte> &payload = source.getXtraData();
 	if (payload.size() >= 4)
 		_editable = READ_BE_UINT32(payload.data()) != 0;
+	// ... and goes on with the box type: 0 adjusts to the text, 2 is fixed
+	if (payload.size() >= 8)
+		_fixedBox = READ_BE_UINT32(&payload[4]) == 2;
 }
 
 TextXtraCastMember::TextXtraCastMember(Cast *cast, uint16 castId, TextXtraCastMember &source)
@@ -771,6 +838,7 @@ TextXtraCastMember::TextXtraCastMember(Cast *cast, uint16 castId, TextXtraCastMe
 	_styles = source._styles;
 	_scroll = source._scroll;
 	_editable = source._editable;
+	_fixedBox = source._fixedBox;
 	_loaded = source._loaded;
 	if (cast == source._cast)
 		_children = source._children;
@@ -895,6 +963,24 @@ void TextXtraCastMember::load() {
 	_loaded = true;
 }
 
+// A box of fixed size is as high as the member says, whatever height the score
+// still has from before. The one with the letters for the decoder's keys in
+// Kommissar Kugelblitz is 240 high and 201 in the score, where its last line,
+// the key "neu", was cut off. Kept to text with a line height of its own, the
+// only kind this is known from.
+Common::Rect TextXtraCastMember::getBbox(int16 currentWidth, int16 currentHeight) {
+	if (_fixedBox && currentHeight > 0 && currentHeight < _initialRect.height()) {
+		load();
+		for (auto &paragraph : _styles.paragraphs) {
+			if (paragraph.lineHeight > 0) {
+				currentHeight = _initialRect.height();
+				break;
+			}
+		}
+	}
+	return CastMember::getBbox(currentWidth, currentHeight);
+}
+
 Graphics::MacWidget *TextXtraCastMember::createWidget(Common::Rect &bbox, Channel *channel, SpriteType spriteType) {
 	if (!bbox.width() || !bbox.height())
 		return nullptr;
@@ -940,6 +1026,32 @@ Graphics::MacWidget *TextXtraCastMember::createWidget(Common::Rect &bbox, Channe
 			bbox.left, bbox.top, bbox.width(), bbox.height(), g_director->_wm,
 			_ftext.empty() ? _text : _ftext, &macFont,
 			fg, bg, _initialRect.width(), align);
+
+	// Line heights and tab stops go by paragraph, and a paragraph ends where
+	// the text has a return
+	if (!_styles.paragraphs.empty()) {
+		Common::Array<Graphics::MacParagraphFormat> formats;
+		uint run = 0;
+		bool needed = false;
+		for (uint32 i = 0; i <= _text.size(); i++) {
+			if (i > 0 && _text[i - 1] != '\r' && _text[i - 1] != '\n')
+				continue;
+			while (run + 1 < _styles.paragraphs.size() && _styles.paragraphs[run + 1].offset <= i)
+				run++;
+			const TextXtra::ParagraphRun &paragraph = _styles.paragraphs[run];
+			Graphics::MacParagraphFormat format;
+			format.lineHeight = paragraph.lineHeight;
+			format.tabStops = paragraph.tabStops;
+			format.defaultTab = paragraph.defaultTab;
+			needed |= format.lineHeight > 0;
+			formats.push_back(format);
+		}
+		if (needed || _text.contains('\t')) {
+			debugC(3, kDebugText, "TextXtraCastMember::createWidget(): cast %d: %d paragraphs, the first %d pixels from line to line with %d tab stops",
+					_castId, (int)formats.size(), formats[0].lineHeight, (int)formats[0].tabStops.size());
+			widget->setParagraphFormats(formats);
+		}
+	}
 
 	// A field or a text member hands its widget an editable flag here; this
 	// one never did, so every Text Xtra sprite came out read-only and a
@@ -1014,6 +1126,8 @@ void TextXtraCastMember::updateFromWidget(Graphics::MacWidget *widget, bool spri
 		_styles.runs.resize(1);
 	if (!_styles.runs.empty())
 		_styles.runs[0].offset = 0;
+	if (_styles.paragraphs.size() > 1)
+		_styles.paragraphs.resize(1);
 	buildFormattedText();
 }
 
@@ -1079,6 +1193,8 @@ void TextXtraCastMember::setField(int field, const Datum &d) {
 			_styles.runs.resize(1);
 		if (!_styles.runs.empty())
 			_styles.runs[0].offset = 0;
+		if (_styles.paragraphs.size() > 1)
+			_styles.paragraphs.resize(1);
 		buildFormattedText();
 		setModified(true);
 		return;
