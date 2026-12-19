@@ -700,6 +700,15 @@ void MacTextCanvas::reallocSurface() {
 	}
 }
 
+// Where a tab at x leads to
+static int nextTabStop(const MacParagraphFormat &format, int x) {
+	for (uint i = 0; i < format.tabStops.size(); i++)
+		if (format.tabStops[i] > x)
+			return format.tabStops[i];
+
+	return format.defaultTab > 0 ? (x / format.defaultTab + 1) * format.defaultTab : x;
+}
+
 void MacTextCanvas::render(int from, int to, ManagedSurface *target, uint32 fillColor, bool bboxesOnly) {
 	int w = MIN(_maxWidth, _textMaxWidth);
 	ManagedSurface *surface = target ? target : _surface;
@@ -741,6 +750,7 @@ void MacTextCanvas::render(int from, int to, ManagedSurface *target, uint32 fill
 
 		int xOffset = getAlignOffset(i) + _text[i].indent + _text[i].firstLineIndent;
 		xOffset++;
+		const int lineStart = xOffset;
 
 		int start = 0, end = _text[i].chunks.size();
 		if (_wm->_language == Common::HE_ISR) {
@@ -770,7 +780,31 @@ void MacTextCanvas::render(int from, int to, ManagedSurface *target, uint32 fill
 
 			int x1 = xOffset;
 
-			if (_text[i].chunks[j].plainByteMode()) {
+			const MacParagraphFormat *format = _text[i].chunks[j].text.contains('\t') ? getParagraphFormat(i) : nullptr;
+			if (format) {
+				// Between the tabs the text is drawn piece by piece
+				Common::U32String part;
+				for (uint c = 0; c <= _text[i].chunks[j].text.size(); c++) {
+					bool atEnd = c == _text[i].chunks[j].text.size();
+					if (!atEnd && _text[i].chunks[j].text[c] != '\t') {
+						part += _text[i].chunks[j].text[c];
+						continue;
+					}
+
+					if (!bboxesOnly && !part.empty()) {
+						uint32 color = target ? fillColor : _text[i].chunks[j].fgcolor;
+						if (_text[i].chunks[j].plainByteMode())
+							_text[i].chunks[j].getFont()->drawString(surface, Common::convertFromU32String(part, _text[i].chunks[j].getEncoding()), xOffset, _text[i].y + yOffset, w, color, kTextAlignLeft, 0, true);
+						else
+							_text[i].chunks[j].getFont()->drawString(surface, convertBiDiU32String(part), xOffset, _text[i].y + yOffset, w, color, kTextAlignLeft, 0, true);
+					}
+
+					xOffset += getStringWidth(_text[i].chunks[j], part);
+					part.clear();
+					if (!atEnd)
+						xOffset = lineStart + nextTabStop(*format, xOffset - lineStart);
+				}
+			} else if (_text[i].chunks[j].plainByteMode()) {
 				Common::String str = _text[i].chunks[j].getEncodedText();
 
 				if (!bboxesOnly)
@@ -972,6 +1006,37 @@ void MacTextCanvas::parsePicExt(const Common::U32String &ext, uint16 &wOut, uint
 	D(9, "Final dimensions: %d x %d", wOut, hOut);
 }
 
+const MacParagraphFormat *MacTextCanvas::getParagraphFormat(int line) const {
+	if (_paragraphFormats.empty())
+		return nullptr;
+
+	uint paragraph = 0;
+	for (int i = 0; i < line && i < (int)_text.size(); i++)
+		if (_text[i].paragraphEnd)
+			paragraph++;
+
+	return &_paragraphFormats[MIN<uint>(paragraph, _paragraphFormats.size() - 1)];
+}
+
+int MacTextCanvas::getTabbedWidth(int line, MacFontRun &run, const Common::U32String &str, int x) {
+	const MacParagraphFormat *format = str.contains('\t') ? getParagraphFormat(line) : nullptr;
+	if (!format)
+		return getStringWidth(run, str);
+
+	int pos = x;
+	Common::U32String part;
+	for (uint i = 0; i < str.size(); i++) {
+		if (str[i] != '\t') {
+			part += str[i];
+			continue;
+		}
+		pos = nextTabStop(*format, pos + getStringWidth(run, part));
+		part.clear();
+	}
+
+	return pos + getStringWidth(run, part) - x;
+}
+
 int MacTextCanvas::getLineWidth(int lineNum, bool enforce, int col) {
 	if ((uint)lineNum >= _text.size())
 		return 0;
@@ -1025,14 +1090,14 @@ int MacTextCanvas::getLineWidth(int lineNum, bool enforce, int col) {
 			} else {
 				Common::U32String tmp = line->chunks[i].text.substr(0, col);
 
-				width += getStringWidth(line->chunks[i], tmp);
+				width += getTabbedWidth(lineNum, line->chunks[i], tmp, width - line->indent - line->firstLineIndent);
 
 				return width;
 			}
 		}
 
 		if (!line->chunks[i].text.empty()) {
-			int w = getStringWidth(line->chunks[i], line->chunks[i].text);
+			int w = getTabbedWidth(lineNum, line->chunks[i], line->chunks[i].text, width - line->indent - line->firstLineIndent);
 			int mW = getStringMaxWordWidth(line->chunks[i], line->chunks[i].text);
 
 			if (firstWord) {
@@ -1105,7 +1170,7 @@ void MacTextCanvas::recalcDims() {
 	if (_text.empty())
 		return;
 
-	int y = 0;
+	int y = 0, bottom = 0;
 	_textMaxWidth = 0;
 
 	for (uint i = 0; i < _text.size(); i++) {
@@ -1114,10 +1179,20 @@ void MacTextCanvas::recalcDims() {
 		// We must calculate width first, because it enforces
 		// the computation. Calling Height() will return cached value!
 		_textMaxWidth = MAX(_textMaxWidth, getLineWidth(i, true));
-		y += MAX(getLineHeight(i), _interLinear);
+
+		const MacParagraphFormat *format = getParagraphFormat(i);
+		if (format && format->lineHeight > 0) {
+			// What a line has to spare goes above its text
+			_text[i].y += MAX(0, format->lineHeight - getLineHeight(i));
+			y += format->lineHeight;
+			bottom = _text[i].y + getLineHeight(i);
+		} else {
+			y += MAX(getLineHeight(i), _interLinear);
+			bottom = y;
+		}
 	}
 
-	_textMaxHeight = y;
+	_textMaxHeight = MAX(y, bottom);
 }
 
 int MacTextCanvas::getAlignOffset(int row) {

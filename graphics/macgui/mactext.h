@@ -81,6 +81,8 @@ public:
 
 	int getInterLinear() { return _canvas._interLinear; }
 	void setInterLinear(int interLinear);
+	// Line heights and tab stops, paragraph by paragraph
+	void setParagraphFormats(const Common::Array<MacParagraphFormat> &formats);
 	void setMaxWidth(int maxWidth);
 	void setDefaultFormatting(uint16 fontId, byte textSlant, uint16 fontSize,
 														uint16 palinfo1, uint16 palinfo2, uint16 palinfo3);

@@ -107,6 +107,13 @@ struct MacFontRun {
 
 struct MacTextLine;
 
+// What a paragraph says about its lines, for text that brings such a thing
+struct MacParagraphFormat {
+	int lineHeight = 0;				// from one line to the next, 0 for the font's own
+	Common::Array<int> tabStops;	// in pixels from the start of the line, ascending
+	int defaultTab = 0;				// apart from one another, after the last tab stop
+};
+
 class MacTextCanvas {
 public:
 	Common::Array<MacTextLine> _text;
@@ -125,6 +132,10 @@ public:
 	MacText *_macText;
 	MacFontRun _defaultFormatting;
 	ImageArchive _imageArchive;
+
+	// One for each paragraph; the last one holds for those that follow. With
+	// none a tab is a character like any other.
+	Common::Array<MacParagraphFormat> _paragraphFormats;
 
 public:
 	~MacTextCanvas();
@@ -147,6 +158,20 @@ public:
 	 */
 	int getLineWidth(int line, bool enforce = false, int col = -1);
 	int getLineHeight(int line);
+
+	// The format of the paragraph a line belongs to, or nullptr
+	const MacParagraphFormat *getParagraphFormat(int line) const;
+
+	/**
+	 * Returns how wide a piece of a line is, tabs included.
+	 *
+	 * @param line Line number
+	 * @param run Chunk the text has its font from
+	 * @param str The text
+	 * @param x Where in the line it starts, without the indent
+	 * @return width in pixels
+	 */
+	int getTabbedWidth(int line, MacFontRun &run, const Common::U32String &str, int x);
 
 	/**
 	 * Returns one chunk's ascent: the distance from the top of its line down

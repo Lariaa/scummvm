@@ -785,6 +785,16 @@ void MacText::setInterLinear(int interLinear) {
 	_contentIsDirty = true;
 }
 
+void MacText::setParagraphFormats(const Common::Array<MacParagraphFormat> &formats) {
+	_canvas._paragraphFormats = formats;
+
+	recalcDims();
+	_canvas.reallocSurface();
+	_fullRefresh = true;
+	render();
+	_contentIsDirty = true;
+}
+
 void MacText::recalcDims() {
 	_canvas.recalcDims();
 
@@ -1402,12 +1412,12 @@ void MacText::setSelection(int pos, bool start) {
 			if (pos < _canvas.getLineCharWidth(row)) {
 				for (uint i = 0; i < _canvas._text[row].chunks.size(); i++) {
 					if ((uint)pos < _canvas._text[row].chunks[i].text.size()) {
-						colX += getStringWidth(_canvas._text[row].chunks[i], _canvas._text[row].chunks[i].text.substr(0, pos));
+						colX += _canvas.getTabbedWidth(row, _canvas._text[row].chunks[i], _canvas._text[row].chunks[i].text.substr(0, pos), colX);
 						col += pos;
 						pos = 0;
 						break;
 					} else {
-						colX += getStringWidth(_canvas._text[row].chunks[i], _canvas._text[row].chunks[i].text);
+						colX += _canvas.getTabbedWidth(row, _canvas._text[row].chunks[i], _canvas._text[row].chunks[i].text, colX);
 						pos -= _canvas._text[row].chunks[i].text.size();
 						col += _canvas._text[row].chunks[i].text.size();
 					}
@@ -1995,7 +2005,7 @@ void MacText::getRowCol(int x, int y, int *sx, int *sy, int *row, int *col, int 
 			pwidth = width;
 			pmcol = mcol;
 			if (!_canvas._text[nrow].chunks[chunk].text.empty()) {
-				width += getStringWidth(_canvas._text[nrow].chunks[chunk], _canvas._text[nrow].chunks[chunk].text);
+				width += _canvas.getTabbedWidth(nrow, _canvas._text[nrow].chunks[chunk], _canvas._text[nrow].chunks[chunk].text, width);
 				mcol += _canvas._text[nrow].chunks[chunk].text.size();
 			}
 
@@ -2015,7 +2025,7 @@ void MacText::getRowCol(int x, int y, int *sx, int *sy, int *row, int *col, int 
 		nsx = pwidth;
 
 		for (int i = str.size(); i >= 0; i--) {
-			int strw = getStringWidth(_canvas._text[nrow].chunks[chunk], str);
+			int strw = _canvas.getTabbedWidth(nrow, _canvas._text[nrow].chunks[chunk], str, pwidth);
 			if (strw + pwidth + alignOffset <= x) {
 				ncol = pmcol + i;
 				nsx = strw + pwidth;
