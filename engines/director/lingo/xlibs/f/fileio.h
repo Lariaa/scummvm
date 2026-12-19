@@ -77,6 +77,8 @@ public:
 
 	FileIOError open(const Common::String &origpath, const Common::String &mode);
 	FileIOError createEmpty(const Common::String &origpath);
+	// Whether a file of this name has been written with open() or createEmpty()
+	static bool hasSaved(const Common::String &origpath);
 	void clear();
 	FileIOError saveFileError();
 	void dispose() override;

@@ -326,6 +326,24 @@ FileIOError FileObject::open(const Common::String &origpath, const Common::Strin
 	return kErrorNone;
 }
 
+bool FileObject::hasSaved(const Common::String &origpath) {
+	// Nothing is ever written to the CD in E: or beyond
+	if (origpath.size() >= 2 && origpath[1] == ':' && toupper(origpath[0]) >= 'E')
+		return false;
+
+	// The name open() gives it
+	Common::String filename = lastPathComponent(origpath, g_director->_dirSeparator);
+	if (filename.empty())
+		return false;
+	if (!filename.hasSuffixIgnoreCase(".txt"))
+		filename += ".txt";
+	Common::String prefix = savePrefix();
+	if (!filename.hasPrefixIgnoreCase(prefix))
+		filename = prefix + filename;
+
+	return g_system->getSavefileManager()->exists(filename);
+}
+
 // `createFile` makes an empty file and closes it again -- the caller still has
 // to openFile() it afterwards. Taken from FileIo.x32 ("FileIO for Director
 // 9.0.0.r383"), where the method calls CreateFileA with dwCreationDisposition

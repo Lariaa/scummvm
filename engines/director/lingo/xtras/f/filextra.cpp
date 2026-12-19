@@ -27,6 +27,7 @@
 #include "director/lingo/lingo.h"
 #include "director/lingo/lingo-object.h"
 #include "director/lingo/lingo-utils.h"
+#include "director/lingo/xlibs/f/fileio.h"
 #include "director/lingo/xtras/f/filextra.h"
 
 /**************************************************
@@ -228,8 +229,12 @@ void FileXtra::m_FileExists(int nargs) {
 	// Like m_DirectoryExists below: 0 means it is there, -1 means it is not.
 	// FileXtra reports through the C runtime -- its existence check is the CRT
 	// access() wrapper, which returns 0 or -1 with errno set (ENOENT/EACCES).
-	Common::Path path = findPath(fileName, true, true, false);
-	g_lingo->push(Datum(path.empty() ? -1 : 0));
+	//
+	// What the game wrote itself with FileIO is not in the game folder but with
+	// the saved games. Kommissar Kugelblitz looks for its list of players here
+	// when it starts, and began anew every time.
+	bool found = FileObject::hasSaved(fileName) || !findPath(fileName, true, true, false).empty();
+	g_lingo->push(Datum(found ? 0 : -1));
 }
 
 void FileXtra::m_DirectoryExists(int nargs) {
