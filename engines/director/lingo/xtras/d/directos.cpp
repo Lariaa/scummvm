@@ -318,7 +318,20 @@ XOBJSTUB(DirectOSXtra::m_dosSetSystemDate, 0)
 XOBJSTUB(DirectOSXtra::m_dosSetSystemTime, 0)
 XOBJSTUB(DirectOSXtra::m_dosIsSoundCardInstalled, 0)
 XOBJSTUB(DirectOSXtra::m_dosLaunchApp, 0)
-XOBJSTUB(DirectOSXtra::m_dosGetDisplay, 0)
+// A list of width, height and color depth. Scripts index into it to decide
+// whether the screen is big enough (Oscar's workshop halts on the stubbed 0),
+// so report a screen any of them is content with.
+void DirectOSXtra::m_dosGetDisplay(int nargs) {
+	g_lingo->dropStack(nargs);
+
+	Datum display;
+	display.type = ARRAY;
+	display.u.farr = new FArray;
+	display.u.farr->arr.push_back(Datum(1024));
+	display.u.farr->arr.push_back(Datum(768));
+	display.u.farr->arr.push_back(Datum(g_director->_pixelformat.bytesPerPixel == 1 ? 8 : 32));
+	g_lingo->push(display);
+}
 XOBJSTUB(DirectOSXtra::m_dosSetDisplay, 0)
 XOBJSTUB(DirectOSXtra::m_dosSetCursorPos, 0)
 XOBJSTUB(DirectOSXtra::m_dosMouseClick, 0)
