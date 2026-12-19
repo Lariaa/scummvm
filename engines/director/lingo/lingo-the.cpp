@@ -2124,6 +2124,18 @@ Datum Lingo::getTheSprite(Datum &id1, int field) {
 	return d;
 }
 
+// The widget holds pixels that are already turned around, while the matte goes
+// by the sprite's current state. updateStage draws without going through
+// Score::updateSprites(), so a new widget is needed right here: Kommissar
+// Kugelblitz setting off to the left was cut out with his own mirror image.
+static void updateFlippedWidget(Channel *channel, bool wasFlippedH, bool wasFlippedV) {
+	Sprite *sprite = channel->_sprite;
+	if (sprite->isFlippedH() == wasFlippedH && sprite->isFlippedV() == wasFlippedV)
+		return;
+	if (channel->_widget && sprite->_cast && sprite->_cast->_type == kCastBitmap)
+		channel->replaceWidget(CastMemberID(), true);
+}
+
 void Lingo::setTheSprite(Datum &id1, int field, Datum &d) {
 	Movie *movie = _vm->getCurrentMovie();
 	Score *score = movie->getScore();
@@ -2151,6 +2163,9 @@ void Lingo::setTheSprite(Datum &id1, int field, Datum &d) {
 
 	if (!sprite->_enabled)
 		sprite->_enabled = true;
+
+	const bool wasFlippedH = sprite->isFlippedH();
+	const bool wasFlippedV = sprite->isFlippedV();
 
 	switch (field) {
 	case kTheBackColor:
@@ -2266,12 +2281,14 @@ void Lingo::setTheSprite(Datum &id1, int field, Datum &d) {
 	case kTheFlipH: // D7
 		sprite->_thickness = (sprite->_thickness & ~kTFlipH) | ((d.asInt() ? kTFlipH : 0));
 		channel->setDirty();
+		updateFlippedWidget(channel, wasFlippedH, wasFlippedV);
 
 		sprite->setAutoPuppet(kAPThickness, true);
 		break;
 	case kTheFlipV: // D7
 		sprite->_thickness = (sprite->_thickness & ~kTFlipV) | ((d.asInt() ? kTFlipV : 0));
 		channel->setDirty();
+		updateFlippedWidget(channel, wasFlippedH, wasFlippedV);
 
 		sprite->setAutoPuppet(kAPThickness, true);
 		break;
@@ -2286,6 +2303,7 @@ void Lingo::setTheSprite(Datum &id1, int field, Datum &d) {
 		if (angle != target) {
 			target = angle;
 			channel->setDirty();
+			updateFlippedWidget(channel, wasFlippedH, wasFlippedV);
 		}
 		break;
 	}
