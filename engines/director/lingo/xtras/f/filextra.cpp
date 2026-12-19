@@ -159,8 +159,36 @@ void FileXtra::m_new(int nargs) {
 }
 
 XOBJSTUB(FileXtra::m_DriveExists, 0)
-XOBJSTUB(FileXtra::m_DrivesToList, 0)
-XOBJSTUB(FileXtra::m_DriveIsCDROM, 0)
+// The game folder stands for two drives: the hard disk the projector runs
+// from, C: as `the applicationPath` gives it, and the CD in D:. Every title in
+// the corpus reads DriveIsCDROM() = 0 as "this is the CD" -- Oscar's workshop,
+// TKKG Identikit, Oscar 4, TKKG 10 and Kugelblitz alike. Answering 0 for all
+// drives made Oscar's workshop believe it was started from the CD and refuse to
+// run. The Mac side names volumes instead of letters and stays as it was.
+void FileXtra::m_DrivesToList(int nargs) {
+	g_lingo->dropStack(nargs);
+
+	if (g_director->getPlatform() != Common::kPlatformWindows) {
+		g_lingo->push(Datum(0));
+		return;
+	}
+
+	Datum drives;
+	drives.type = ARRAY;
+	drives.u.farr = new FArray;
+	drives.u.farr->arr.push_back(Datum(Common::String("C:")));
+	drives.u.farr->arr.push_back(Datum(Common::String("D:")));
+	g_lingo->push(drives);
+}
+
+void FileXtra::m_DriveIsCDROM(int nargs) {
+	ARGNUMCHECK(1)
+	Common::String driveName = g_lingo->pop().asString();
+
+	bool hardDisk = g_director->getPlatform() == Common::kPlatformWindows
+			&& driveName.hasPrefixIgnoreCase("C");
+	g_lingo->push(Datum(hardDisk ? 1 : 0));
+}
 
 void FileXtra::m_DriveFreeSpace(int nargs) {
 	ARGNUMCHECK(1)
