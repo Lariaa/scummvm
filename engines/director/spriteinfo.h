@@ -84,13 +84,28 @@ struct SpriteInfo {
 	}
 };
 
+// The castLib of a sprite or a behavior as the Score stores it. Some D7 movies
+// set bit 0x4000 on it: across the corpus the only such value is 16385, always
+// where castLib 1 (the internal cast) belongs, and the members it names are the
+// internal cast's -- Kommissar Kugelblitz 1001.dxr channels 35-48 from frame 231
+// show the open safe ("Safe/money", "dollars"), 9000.dxr has 298 such entries and
+// Oscar's Sz04T3.dxr 90. Read as library 16385 nothing was drawn and the
+// closed safe door showed through. Four frame scripts of 9000.dxr have it too,
+// among them the one that leads on to the boats; without it the pier was a dead
+// end. -1 and 0 keep their own meaning.
+inline int scoreCastLib(int castLib) {
+	if (castLib > 0 && (castLib & 0x4000))
+		castLib &= 0x3fff;
+	return castLib;
+}
+
 struct BehaviorElement {
 	CastMemberID memberID;
 	int32 initializerIndex = 0;
 	Common::String initializerParams;
 
 	void read(Common::ReadStreamEndian &stream) {
-		memberID.castLib = (int16)stream.readUint16();
+		memberID.castLib = scoreCastLib((int16)stream.readUint16());
 		memberID.member = (int16)stream.readUint16();
 		initializerIndex = (int32)stream.readUint32();
 	}
