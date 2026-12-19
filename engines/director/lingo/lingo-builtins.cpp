@@ -5458,6 +5458,13 @@ void LB::b_script(int nargs) {
 
 void LB::b_sprite(int nargs) {
 	Datum d = g_lingo->pop();
+	// sprite() of a sprite is that sprite. The torn note in Kommissar Kugelblitz
+	// takes `the mouseLoc - sprite(pSpr).loc` with pSpr = sprite(n) when a piece
+	// is picked up; read as sprite 0 the piece jumped away from the mouse.
+	if (d.type == SPRITEREF) {
+		g_lingo->push(d);
+		return;
+	}
 	Datum res(d.asInt());
 	res.type = SPRITEREF;
 	g_lingo->push(res);
