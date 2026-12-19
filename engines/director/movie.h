@@ -186,6 +186,8 @@ public:
 	Common::Point _lastMousePos;
 	uint32 _lastKeyTime;
 	uint32 _lastTimerReset;
+	// The stage colour a movie's config asks for, under the current palette
+	static uint32 configStageColor(Cast *cast);
 	uint32 _stageColor;
 	Cast *_sharedCast;
 	bool _allowOutdatedLingo;

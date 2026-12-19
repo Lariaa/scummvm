@@ -40,6 +40,23 @@ namespace Director {
 
 #include "director/blank-score.h"
 
+// The stage colour a movie's config asks for. Up to Director 6 it is a palette
+// index; from Director 7 on the field carries a flag and the red byte, with
+// green and blue elsewhere in the config (see Cast::loadConfig()), and the
+// colour is an RGB triple unless the flag is clear, when the red byte is the
+// index. Taking the raw 16 bits as an index turned "RGB 0,0,0" (0x0100) into
+// index 0 in 8-bit mode, white in the Mac palette: Kommissar Kugelblitz's
+// torch-light intro (001.dir) paints only the light and a few black bars and
+// lets the black stage do the rest, so it came out on white.
+uint32 Movie::configStageColor(Cast *cast) {
+	if (cast->_version >= kFileVer700) {
+		if (cast->_D7stageColorIsRGB)
+			return g_director->_wm->findBestColor(cast->_D7stageColorR, cast->_D7stageColorG, cast->_D7stageColorB);
+		return g_director->transformColor(cast->_D7stageColorR);
+	}
+	return g_director->transformColor(cast->_stageColor);
+}
+
 Movie::Movie(Window *window) {
 	_window = window;
 	_vm = _window->getVM();
@@ -313,7 +330,7 @@ bool Movie::loadArchive() {
 	_platform = _cast->_platform;
 	_movieRect = _cast->_movieRect;
 	_score->_currentFrameRate = _cast->_frameRate;
-	_stageColor = _vm->transformColor(_cast->_stageColor);
+	_stageColor = configStageColor(_cast);
 	// Wait to handle _stageColor until palette is loaded in loadCast...
 
 	// File Info
@@ -328,7 +345,7 @@ bool Movie::loadArchive() {
 			it._value->loadConfig();
 		it._value->loadCast();
 	}
-	_stageColor = _vm->transformColor(_cast->_stageColor);
+	_stageColor = configStageColor(_cast);
 	// Need to check if the default palette is valid; if not, assume it's the Mac one.
 	if (g_director->hasPalette(_cast->_defaultPalette)) {
 		_defaultPalette = _cast->_defaultPalette;
