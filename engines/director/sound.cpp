@@ -1474,6 +1474,34 @@ void SNDDecoder::resetLoopBounds() {
 	_loopStart = _loopEnd = 0;
 }
 
+// SearchMan caches the game tree only so deep (see the addDirectory() call in
+// the DirectorEngine constructor), while findPath() walks the file system and
+// finds files below that. Oscar's Creative Workshop keeps its mountain game's
+// speech in Data/Spiele/Berge/Spsnd/X/, five folders down: every take was
+// found and then failed to open. Walk down from the game directory for those,
+// the way Archive::openFile() does.
+static Common::SeekableReadStream *openAudioFile(const Common::Path &path) {
+	Common::SeekableReadStream *stream = Common::MacResManager::openFileOrDataFork(path);
+	if (stream || path.empty())
+		return stream;
+
+	Common::FSNode node(*g_director->getGameDataDir());
+	for (auto &it : path.splitComponents()) {
+		node = node.getChild(it);
+		if (!node.exists())
+			return nullptr;
+	}
+	if (node.isDirectory())
+		return nullptr;
+
+	Common::File *file = new Common::File();
+	if (!file->open(node)) {
+		delete file;
+		return nullptr;
+	}
+	return file;
+}
+
 AudioFileDecoder::AudioFileDecoder(Common::String &path)
 		: AudioDecoder() {
 	_path = path;
@@ -1529,7 +1557,7 @@ Audio::AudioStream *AudioFileDecoder::getAudioStream(bool looping, bool forPuppe
 		return nullptr;
 
 	Common::Path newPath = findAudioPath(_path);
-	Common::SeekableReadStream *copiedStream = Common::MacResManager::openFileOrDataFork(newPath);
+	Common::SeekableReadStream *copiedStream = openAudioFile(newPath);
 	if (!copiedStream) {
 		warning("Failed to open %s", _path.c_str());
 		return nullptr;
@@ -1918,7 +1946,7 @@ bool AudioFileDecoder::getCuePoints(Common::Array<int32> &times, Common::StringA
 		return false;
 
 	Common::Path newPath = findAudioPath(_path);
-	Common::SeekableReadStream *stream = Common::MacResManager::openFileOrDataFork(newPath);
+	Common::SeekableReadStream *stream = openAudioFile(newPath);
 	if (!stream)
 		return false;
 
