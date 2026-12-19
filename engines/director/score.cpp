@@ -47,6 +47,7 @@
 #include "director/sprite.h"
 #include "director/window.h"
 #include "director/lingo/lingo-object.h"
+#include "director/lingo/xtras-cast/flashxtra.h"
 #include "director/castmember/castmember.h"
 #include "director/castmember/filmloop.h"
 #include "director/castmember/movie.h"
@@ -749,6 +750,10 @@ void Score::update() {
 	// than a frame, so they are checked here rather than once per frame.
 	if (!_window->_playbackPaused)
 		_movie->tickTimeouts();
+
+	// Flash movies run at their own pace, between the frames of the Score
+	if (!_window->_playbackPaused)
+		updateFlashSprites();
 
 	// Don't process frozen script if we use jump instructions
 	// like "go to frame", or open a new movie.
@@ -1770,6 +1775,93 @@ void Score::renderCursor(Common::Point pos, bool forceUpdate) {
 
 	_vm->_wm->replaceCursor(_defaultCursor._cursorType, &_defaultCursor);
 	_currentCursor = _defaultCursor.getRef();
+}
+
+void Score::clickFlashSprites(const Common::Point &pos, bool release) {
+	// The topmost Flash sprite under the mouse gets the click
+	for (int i = _channels.size() - 1; i >= 0; i--) {
+		Channel *channel = _channels[i];
+		CastMember *cast = channel->_sprite->_cast;
+		if (!cast || cast->_type != kCastXtra || channel->isMouseIn(pos) != kCollisionYes)
+			continue;
+
+		FlashXtraCastMember *flash = dynamic_cast<FlashXtraCastMember *>(cast);
+		// A vector shape has no buttons and does not hide those below
+		if (flash && !flash->_vectorShape) {
+			flash->mouseButton(channel, pos, release);
+			return;
+		}
+	}
+}
+
+void Score::moveFlashSprites(const Common::Point &pos) {
+	for (uint16 i = 0; i < _channels.size(); i++) {
+		CastMember *cast = _channels[i]->_sprite->_cast;
+		if (!cast || cast->_type != kCastXtra || !_channels[i]->_flash)
+			continue;
+		FlashXtraCastMember *flash = dynamic_cast<FlashXtraCastMember *>(cast);
+		if (flash)
+			flash->mouseMove(_channels[i], pos);
+	}
+}
+
+// Every Flash sprite hears the keys; Director has no keyboard focus for them
+void Score::keyFlashSprites(const Common::KeyState &key, bool down) {
+	for (uint16 i = 0; i < _channels.size(); i++) {
+		CastMember *cast = _channels[i]->_sprite->_cast;
+		if (!cast || cast->_type != kCastXtra || !_channels[i]->_flash)
+			continue;
+		FlashXtraCastMember *flash = dynamic_cast<FlashXtraCastMember *>(cast);
+		if (flash)
+			flash->keyEvent(_channels[i], key, down);
+	}
+}
+
+static FlashXtraCastMember *getFlashMember(Channel *channel) {
+	CastMember *cast = channel->_sprite ? channel->_sprite->_cast : nullptr;
+	return cast && cast->_type == kCastXtra ? dynamic_cast<FlashXtraCastMember *>(cast) : nullptr;
+}
+
+void Score::deliverFlashUrls() {
+	for (uint16 i = 0; i < _channels.size(); i++) {
+		FlashXtraCastMember *flash = getFlashMember(_channels[i]);
+		if (flash)
+			flash->deliverUrls(_channels[i], i);
+	}
+}
+
+void Score::updateFlashSprites() {
+	// Everything the movies have to tell Lingo arrives before they are drawn,
+	// as getURL does in Director. Opening the navigation bar of Kommissar
+	// Kugelblitz shows all it can hold and asks Lingo, item by item, to hide
+	// what the player does not have yet. With a picture drawn between any two
+	// answers the items flashed up and went out one after the other.
+	deliverFlashUrls();
+
+	for (uint16 i = 0; i < _channels.size(); i++) {
+		FlashXtraCastMember *flash = getFlashMember(_channels[i]);
+		// A sprite that no longer shows a movie takes its sounds with it
+		if (flash)
+			flash->update(_channels[i]);
+		else
+			_channels[i]->_flash.reset();
+	}
+
+	deliverFlashUrls();
+
+	bool changed = false;
+	for (uint16 i = 0; i < _channels.size(); i++) {
+		Channel *channel = _channels[i];
+		FlashXtraCastMember *flash = getFlashMember(channel);
+		if (flash && flash->needsRedraw(channel)) {
+			channel->replaceWidget(CastMemberID(), true);
+			channel->setNeedsDraw();
+			changed = true;
+		}
+	}
+
+	if (changed)
+		_window->render();
 }
 
 void Score::updateWidgets(bool hasVideoPlayback) {

@@ -30,6 +30,7 @@
 #include "director/lingo/lingo-the.h"
 #include "director/lingo/xtras-cast/cursorxtra.h"
 #include "director/lingo/xtras-cast/directmediaxtra.h"
+#include "director/lingo/xtras-cast/flashxtra.h"
 #include "director/lingo/xtras-cast/fontxtra.h"
 #include "director/lingo/xtras-cast/textxtra.h"
 
@@ -48,6 +49,8 @@ static const XtraCastMemberProto xtraCastMemberProtos[] = {
 	{ "TBDirectMedia", DirectMediaXtra::createCastMember },
 	{ "text", TextXtra::createCastMember },
 	{ "font", FontXtra::createCastMember },
+	{ "flash", FlashXtra::createCastMember },
+	{ "vectorShape", FlashXtra::createVectorShape },
 	{ nullptr, nullptr },
 };
 

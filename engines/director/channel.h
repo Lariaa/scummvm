@@ -22,6 +22,8 @@
 #ifndef DIRECTOR_CHANNEL_H
 #define DIRECTOR_CHANNEL_H
 
+#include "common/ptr.h"
+
 #include "director/cursor.h"
 #include "director/sprite.h"
 
@@ -36,6 +38,8 @@ namespace Director {
 class Sprite;
 class Cursor;
 class Score;
+
+struct FlashSpriteState;
 
 class Channel {
 public:
@@ -139,6 +143,9 @@ public:
 	int _startFrame;
 	int _endFrame;
 	Common::Array<Datum> _scriptInstanceList;
+
+	// Used in Flash sprites
+	Common::SharedPtr<FlashSpriteState> _flash;
 
 private:
 	Graphics::ManagedSurface *getSurface();

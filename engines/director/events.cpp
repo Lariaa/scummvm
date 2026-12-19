@@ -183,6 +183,7 @@ bool Movie::processSysEvent(Common::Event &event) {
 	switch (event.type) {
 	case Common::EVENT_MOUSEMOVE:
 		pos = event.mouse;
+		sc->moveFlashSprites(pos);
 
 		_lastEventTime = g_director->getMacTicks();
 		_lastRollTime =	 _lastEventTime;
@@ -303,6 +304,9 @@ bool Movie::processSysEvent(Common::Event &event) {
 			if (ev == kEventMouseDown)
 				_pressedSpriteId = spriteId;
 
+			if (event.type == Common::EVENT_LBUTTONDOWN)
+				sc->clickFlashSprites(pos, false);
+
 			result = processInputEvent(ev, 0, pos);
 
 			// D5 has special behavior here
@@ -351,6 +355,9 @@ bool Movie::processSysEvent(Common::Event &event) {
 
 			result = processInputEvent(ev, 0, pos);
 
+			if (event.type == Common::EVENT_LBUTTONUP)
+				sc->clickFlashSprites(pos, true);
+
 			// D5 has special behavior here
 			if (g_director->getVersion() >= 500 && g_director->getVersion() < 600) {
 				if (spriteId)
@@ -362,6 +369,7 @@ bool Movie::processSysEvent(Common::Event &event) {
 		return result;
 
 	case Common::EVENT_KEYDOWN:
+		sc->keyFlashSprites(event.kbd, true);
 		_vm->_keyCode = _vm->_KeyCodes.contains(event.kbd.keycode) ? _vm->_KeyCodes[event.kbd.keycode] : 0;
 		_vm->_key = event.kbd.ascii;
 		// While most non-letter keys don't affect "the keyPress", there
@@ -416,6 +424,7 @@ bool Movie::processSysEvent(Common::Event &event) {
 		return result;
 
 	case Common::EVENT_KEYUP:
+		sc->keyFlashSprites(event.kbd, false);
 		_vm->_keysDown.erase(event.kbd.keycode);
 		processInputEvent(kEventKeyUp, sc->getSpriteIDOfActiveWidget());
 		result = !_lingo->_passEventExplicitlyBlocked;

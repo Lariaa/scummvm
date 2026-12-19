@@ -139,6 +139,11 @@ public:
 	void renderPaletteCycle(RenderMode mode = kRenderModeNormal);
 	void renderCursor(Common::Point pos, bool forceUpdate = false);
 	void updateWidgets(bool hasVideoPlayback);
+	void updateFlashSprites();
+	void deliverFlashUrls();
+	void clickFlashSprites(const Common::Point &pos, bool release);
+	void moveFlashSprites(const Common::Point &pos);
+	void keyFlashSprites(const Common::KeyState &key, bool down);
 
 	void invalidateRectsForMember(CastMember *member);
 

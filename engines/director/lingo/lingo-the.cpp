@@ -45,6 +45,7 @@
 #include "director/lingo/lingo-code.h"
 #include "director/lingo/lingo-object.h"
 #include "director/lingo/lingo-the.h"
+#include "director/lingo/xtras-cast/flashxtra.h"
 #include "director/debugger/debugtools.h"
 
 namespace Director {
@@ -3043,12 +3044,17 @@ void Lingo::getObjectProp(Datum &obj, Common::String &propName) {
 		g_lingo->push(d);
 		return;
 	} else if (obj.type == SPRITEREF) {
+		Movie *movie = g_director->getCurrentMovie();
+		Channel *channel = movie ? movie->getScore()->getChannelById(obj.u.i) : nullptr;
+		FlashXtraCastMember *flash = channel && channel->_sprite ?
+				dynamic_cast<FlashXtraCastMember *>(channel->_sprite->_cast) : nullptr;
 		Common::String key = Common::String::format("%d%s", kTheSprite, propName.c_str());
 		if (propName.equalsIgnoreCase("spriteNum")) {
 			// Oscar's apple game lets only the top crate of a pile be dragged and
 			// finds it with `sprite(spriteNum).spriteNum = getLast(liste1)`
 			// (Sz11.dxr, "3steine"). VOID matched none, so no crate moved.
 			d = Datum(obj.u.i);
+		} else if (flash && flash->getSpriteProp(channel, propName, d)) {
 		} else if (_theEntityFields.contains(key)) {
 			d = getTheSprite(obj, _theEntityFields[key]->field);
 		}
@@ -3187,8 +3193,13 @@ void Lingo::setObjectProp(Datum &obj, Common::String &propName, Datum &val) {
 			setTheCastLib(obj, _theEntityFields[key]->field, val);
 		}
 	} else if (obj.type == SPRITEREF) {
+		Movie *movie = g_director->getCurrentMovie();
+		Channel *channel = movie ? movie->getScore()->getChannelById(obj.u.i) : nullptr;
+		FlashXtraCastMember *flash = channel && channel->_sprite ?
+				dynamic_cast<FlashXtraCastMember *>(channel->_sprite->_cast) : nullptr;
 		Common::String key = Common::String::format("%d%s", kTheSprite, propName.c_str());
-		if (_theEntityFields.contains(key)) {
+		if (flash && flash->setSpriteProp(channel, propName, val)) {
+		} else if (_theEntityFields.contains(key)) {
 			setTheSprite(obj, _theEntityFields[key]->field, val);
 		}
 	} else if (obj.type == CHUNKREF) {

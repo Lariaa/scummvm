@@ -57,6 +57,7 @@
 #include "director/lingo/lingo-builtins.h"
 #include "director/lingo/lingo-code.h"
 #include "director/lingo/lingo-the.h"
+#include "director/lingo/xtras-cast/flashxtra.h"
 
 namespace Director {
 
@@ -1779,6 +1780,13 @@ void LC::call(const Common::String &name, int nargs, bool allowRetVal) {
 					call(funcSym, nargs, allowRetVal);
 					return;
 				}
+
+				// A Flash sprite has commands of its own, behind those of its
+				// behaviours
+				FlashXtraCastMember *flash = channel->_sprite ?
+						dynamic_cast<FlashXtraCastMember *>(channel->_sprite->_cast) : nullptr;
+				if (flash && flash->callSprite(channel, name, nargs, allowRetVal))
+					return;
 			}
 		}
 	}
