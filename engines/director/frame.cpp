@@ -30,6 +30,19 @@
 
 namespace Director {
 
+// A sprite's castLib as the Score stores it. Some D7 movies set bit 0x4000 on
+// it: across the corpus the only such value is 16385, always where castLib 1
+// (the internal cast) belongs, and the members it names are the internal
+// cast's -- Kommissar Kugelblitz 1001.dxr channels 35-48 from frame 231 show
+// the open safe ("Safe/money", "dollars"), 9000.dxr has 298 such entries and
+// Oscar's Sz04T3.dxr 90. Read as library 16385 nothing was drawn and the
+// closed safe door showed through. -1 and 0 keep their own meaning.
+static int scoreCastLib(int castLib) {
+	if (castLib > 0 && (castLib & 0x4000))
+		castLib &= 0x3fff;
+	return castLib;
+}
+
 Frame::Frame(Score *score, int numChannels) {
 	_score = score;
 	_vm = score->getMovie()->getVM();
@@ -1060,7 +1073,7 @@ void readSpriteDataD5(Common::SeekableReadStreamEndian &stream, Sprite &sprite, 
 			sprite._copyBackMask |= kSCBInk;
 			break;
 		case 2: {
-				int castLib = stream.readSint16();
+				int castLib = scoreCastLib(stream.readSint16());
 				sprite._castId = CastMemberID(sprite._castId.member, castLib);
 				sprite._copyBackMask |= kSCBCastId;
 			}
@@ -1559,7 +1572,7 @@ void readSpriteDataD6(Common::SeekableReadStreamEndian &stream, Sprite &sprite, 
 			debugC(6, kDebugLoading, "    sprite._backColor: 0x%02x", sprite._backColor);
 			break;
 		case 4: {
-				int castLib = stream.readSint16();
+				int castLib = scoreCastLib(stream.readSint16());
 				sprite._castId = CastMemberID(sprite._castId.member, castLib);
 				sprite._copyBackMask |= kSCBCastId;
 				debugC(6, kDebugLoading, "    sprite._castId: %d", sprite._castId.member);
@@ -2047,7 +2060,7 @@ void readSpriteDataD7(Common::SeekableReadStreamEndian &stream, Sprite &sprite, 
 			break;
 		case 4:
 			{
-				int castLib = stream.readSint16();
+				int castLib = scoreCastLib(stream.readSint16());
 				sprite._castId = CastMemberID(sprite._castId.member, castLib);
 				sprite._copyBackMask |= kSCBCastId;
 			}
