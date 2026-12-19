@@ -1156,10 +1156,12 @@ bool MacText::draw(bool forceRedraw) {
 
 	// if we are drawing the selection text or we are selecting, then we don't draw the cursor
 	if (!((_inTextSelection || _selectedText.endY != -1) && _active)) {
-		if (!_cursorState)
-			_composeSurface->blitFrom(*_cursorSurface2, *_cursorRect, Common::Point(_cursorX + offset.x, _cursorY + offset.y));
-		else
+		if (!_cursorState) {
+			undrawCursor();
+			_cursorDirty = false;
+		} else {
 			_composeSurface->blitFrom(*_cursorSurface, *_cursorRect, Common::Point(_cursorX + offset.x, _cursorY + offset.y));
+		}
 	}
 
 	if (!(_contentIsDirty || forceRedraw))
@@ -2396,6 +2398,19 @@ void MacText::undrawCursor() {
 
 	Common::Point offset(calculateOffset());
 	_composeSurface->blitFrom(*_cursorSurface2, *_cursorRect, Common::Point(_cursorX + offset.x, _cursorY + offset.y));
+
+	// Put back the text the cursor stood on. A line is drawn one pixel to the
+	// right of where it is measured, so at its end the cursor covers the last
+	// column of the last letter; painting that over with the background alone
+	// left the letter cut off.
+	if (!_canvas._surface)
+		return;
+
+	Common::Rect under(*_cursorRect);
+	under.translate(_cursorX, _cursorY + _scrollPos);
+	under.clip(_canvas._surface->getBounds());
+	if (!under.isEmpty())
+		_composeSurface->simpleBlitFrom(*_canvas._surface, under, Common::Point(under.left + offset.x, under.top - _scrollPos + offset.y));
 }
 
 } // End of namespace Graphics
