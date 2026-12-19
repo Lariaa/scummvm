@@ -1313,11 +1313,12 @@ Datum Lingo::getTheEntity(int entity, Datum &id, int field) {
 		d = movie->_timeOutPlay;
 		break;
 	case kTheTimeoutList:
-		// A fresh list every time: Director hands out a copy, so a script that
-		// walks it while a handler adds or forgets a timer does not trip over
-		// its own feet.
+		// A fresh list every time, so a script that walks it while a handler
+		// adds or forgets a timer does not trip over its own feet. Deleting
+		// from it still cancels the timer, see cancelTimeOut().
 		d.type = ARRAY;
 		d.u.farr = new FArray;
+		d.u.farr->_isTimeOutList = true;
 		d.u.farr->arr = movie->_timeOutList;
 		break;
 	case kTheTimeoutScript:

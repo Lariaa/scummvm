@@ -1195,6 +1195,25 @@ void LB::b_count(int nargs) {
 	g_lingo->push(result);
 }
 
+// Kommissar Kugelblitz stops its timers with
+// `(the timeOutList).deleteOne(timeout("NaviTimer"))`. With only the script's
+// list changed they went on for good, and one more ran with every opening of
+// the navigation bar, closing it again and again.
+static void cancelTimeOut(const Datum &d) {
+	if (d.type != OBJECT || !d.u.obj || d.u.obj->getObjType() != kTimeoutObj)
+		return;
+
+	static_cast<TimeoutObject *>(d.u.obj)->_armed = false;
+
+	Movie *movie = g_director->getCurrentMovie();
+	for (uint i = 0; movie && i < movie->_timeOutList.size(); i++) {
+		if (movie->_timeOutList[i].type == OBJECT && movie->_timeOutList[i].u.obj == d.u.obj) {
+			movie->_timeOutList.remove_at(i);
+			return;
+		}
+	}
+}
+
 void LB::b_deleteAll(int nargs) {
 	Datum list = g_lingo->pop();
 	TYPECHECK2(list, ARRAY, PARRAY);
@@ -1203,6 +1222,8 @@ void LB::b_deleteAll(int nargs) {
 	// type definition" -- the list stays whichever kind it was.
 	switch (list.type) {
 	case ARRAY:
+		for (uint i = 0; list.u.farr->_isTimeOutList && i < list.u.farr->arr.size(); i++)
+			cancelTimeOut(list.u.farr->arr[i]);
 		list.u.farr->arr.clear();
 		break;
 	case PARRAY:
@@ -1242,6 +1263,8 @@ void LB::b_deleteAt(int nargs) {
 
 	switch (list.type) {
 	case ARRAY:
+		if (list.u.farr->_isTimeOutList)
+			cancelTimeOut(list.u.farr->arr[index - 1]);
 		list.u.farr->arr.remove_at(index - 1);
 		break;
 	case PARRAY:
@@ -1272,6 +1295,8 @@ void LB::b_deleteOne(int nargs) {
 		b_getPos(nargs);
 		int index = g_lingo->pop().asInt();
 		if (index > 0) {
+			if (list.u.farr->_isTimeOutList)
+				cancelTimeOut(list.u.farr->arr[index - 1]);
 			list.u.farr->arr.remove_at(index - 1);
 		}
 		break;

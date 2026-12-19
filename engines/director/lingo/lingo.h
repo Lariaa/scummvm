@@ -125,6 +125,8 @@ struct FArray {
 	// For scriptInstanceList reference tracking: if non-null, this FArray is a reference
 	// to a channel's _scriptInstanceList and modifications should be written back.
 	class Channel *_scriptInstanceListChannel;
+	// This is `the timeOutList`: a timer deleted from it is cancelled
+	bool _isTimeOutList = false;
 
 	FArray() : _sorted(false), _scriptInstanceListChannel(nullptr) {}
 

@@ -2364,10 +2364,17 @@ void LM::m_timeoutNew(int nargs) {
 	Movie *movie = g_director->getCurrentMovie();
 	if (movie) {
 		// A movie may call new() twice on the same name -- that restarts the one
-		// timer, it does not make a second one.
+		// timer, it does not make a second one. The call reaches a copy of the
+		// object that is in the list, so it is the name that tells.
 		bool listed = false;
 		for (auto &it : movie->_timeOutList) {
-			if (it.type == OBJECT && it.u.obj == me) {
+			if (it.type != OBJECT || !it.u.obj || it.u.obj->getObjType() != kTimeoutObj)
+				continue;
+			if (it.u.obj == me || it.u.obj->getName().equalsIgnoreCase(me->getName())) {
+				if (it.u.obj != me) {
+					static_cast<TimeoutObject *>(it.u.obj)->_armed = false;
+					it = Datum(me);
+				}
 				listed = true;
 				break;
 			}
