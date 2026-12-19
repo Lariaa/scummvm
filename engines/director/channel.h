@@ -49,6 +49,7 @@ public:
 	~Channel();
 
 	DirectorPlotData getPlotData();
+	// The mask to draw the sprite with, turned like the sprite
 	const Graphics::Surface *getMask(bool forceMatte = false);
 
 	inline int getWidth() { return _sprite->_width; };
@@ -66,6 +67,7 @@ public:
 	bool isMatteIntersect(Channel *channel);
 	bool isMatteBoxIntersect(Channel *channel);
 	bool isMatteWithin(Channel *channel);
+	bool isBoxIntersect(Channel *channel);
 	bool isActiveVideo();
 	bool isVideoDirectToStage();
 
@@ -120,6 +122,19 @@ public:
 	uint _constraint;
 	Graphics::ManagedSurface *_mask;
 
+	// The mask of a rotated sprite, and what it was made from
+	struct RotatedMask {
+		Graphics::ManagedSurface surface;
+		const Graphics::Surface *source = nullptr;
+		CastMemberID castId;
+		uint32 version = 0;
+		int32 angle = 0;
+		Common::Rect upright;
+		bool flipH = false;
+		bool flipV = false;
+	};
+	Common::SharedPtr<RotatedMask> _rotatedMask;
+
 	int _priority;
 
 	// Used in digital movie sprites
@@ -148,6 +163,11 @@ public:
 	Common::SharedPtr<FlashSpriteState> _flash;
 
 private:
+	const Graphics::Surface *getUnrotatedMask(bool forceMatte);
+	const Graphics::Surface *rotateMask(const Graphics::Surface *source);
+	// What another sprite can run into: the outline of the picture, or with
+	// outline unset the turned rectangle. Null stands for all of getBbox().
+	const Graphics::Surface *getCollisionMask(bool outline);
 	Graphics::ManagedSurface *getSurface();
 	Score *_score;
 };

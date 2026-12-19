@@ -144,10 +144,21 @@ public:
 	void setHeight(int h);
 
 	Common::Rect getBbox(bool unstretched);
+	// The same before any rotation
+	Common::Rect getUnrotatedBbox();
 	void setBbox(int l, int t, int r, int b);
 
 	bool isFlippedH();
 	bool isFlippedV();
+	// Whether a bitmap or a Flash movie is drawn turned. The half turns of a
+	// bitmap do not count, they are flips.
+	bool isRotated();
+	// Turn a picture or mask the size of getUnrotatedBbox() into one the size of
+	// getBbox(). Without a source, mark what the turned rectangle covers.
+	void rotateSurface(const Graphics::Surface *source, Graphics::Surface &target);
+	// Take a point on the stage back to where it lies in the sprite before its
+	// rotation, or the other way round
+	void rotatePoint(double &x, double &y, bool back);
 
 	Common::Point getPosition();
 	void setPosition(int x, int y);

@@ -4001,7 +4001,7 @@ void LB::b_label(int nargs) {
 // stage and a sprite's cast member, taking the sprite's stretch and flips into
 // account; a point outside the sprite, or outside the member the other way
 // round, gives VOID (Director 8 Demystified; both are in the D7 keyword list).
-// Rotation and skew are not undone.
+// Skew is not undone.
 //
 // Loewenzahn 8's Yeti game (spurBH) cuts the alpha mask of a track at the
 // position of the sprite that follows it, and the undefined handler ended the
@@ -4027,7 +4027,7 @@ void LB::b_mapMemberToStage(int nargs) {
 		return;
 	}
 
-	Common::Rect bbox = ch->getBbox();
+	Common::Rect bbox = ch->_sprite->getUnrotatedBbox();
 	Common::Rect member = ch->_sprite->_cast->_initialRect;
 	int mx = point.u.farr->arr[0].asInt();
 	int my = point.u.farr->arr[1].asInt();
@@ -4042,8 +4042,16 @@ void LB::b_mapMemberToStage(int nargs) {
 	if (ch->_sprite->isFlippedV())
 		my = member.height() - 1 - my;
 
-	g_lingo->push(Datum(Common::Point(bbox.left + mx * bbox.width() / member.width(),
-			bbox.top + my * bbox.height() / member.height())));
+	Common::Point result(bbox.left + mx * bbox.width() / member.width(),
+			bbox.top + my * bbox.height() / member.height());
+	if (ch->_sprite->isRotated()) {
+		double x = result.x + 0.5;
+		double y = result.y + 0.5;
+		ch->_sprite->rotatePoint(x, y, false);
+		result = Common::Point((int16)floor(x), (int16)floor(y));
+	}
+
+	g_lingo->push(Datum(result));
 }
 
 void LB::b_mapStageToMember(int nargs) {
@@ -4056,10 +4064,17 @@ void LB::b_mapStageToMember(int nargs) {
 		return;
 	}
 
-	Common::Rect bbox = ch->getBbox();
+	Common::Rect bbox = ch->_sprite->getUnrotatedBbox();
 	Common::Rect member = ch->_sprite->_cast->_initialRect;
 	int x = point.u.farr->arr[0].asInt();
 	int y = point.u.farr->arr[1].asInt();
+	if (ch->_sprite->isRotated()) {
+		double ux = x + 0.5;
+		double uy = y + 0.5;
+		ch->_sprite->rotatePoint(ux, uy, true);
+		x = (int)floor(ux);
+		y = (int)floor(uy);
+	}
 	if (bbox.isEmpty() || member.isEmpty() || !bbox.contains(x, y)) {
 		g_lingo->pushVoid();
 		return;

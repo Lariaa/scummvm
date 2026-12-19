@@ -2128,11 +2128,11 @@ Datum Lingo::getTheSprite(Datum &id1, int field) {
 // by the sprite's current state. updateStage draws without going through
 // Score::updateSprites(), so a new widget is needed right here: Kommissar
 // Kugelblitz setting off to the left was cut out with his own mirror image.
-static void updateFlippedWidget(Channel *channel, bool wasFlippedH, bool wasFlippedV) {
+static void updateFlippedWidget(Channel *channel, bool wasFlippedH, bool wasFlippedV, bool turned = false) {
 	Sprite *sprite = channel->_sprite;
-	if (sprite->isFlippedH() == wasFlippedH && sprite->isFlippedV() == wasFlippedV)
+	if (sprite->isFlippedH() == wasFlippedH && sprite->isFlippedV() == wasFlippedV && !turned)
 		return;
-	if (channel->_widget && sprite->_cast && sprite->_cast->_type == kCastBitmap)
+	if (channel->_widget && sprite->_cast && (sprite->_cast->_type == kCastBitmap || turned))
 		channel->replaceWidget(CastMemberID(), true);
 }
 
@@ -2292,8 +2292,7 @@ void Lingo::setTheSprite(Datum &id1, int field, Datum &d) {
 
 		sprite->setAutoPuppet(kAPThickness, true);
 		break;
-	// Only the half turns are drawn (Sprite::isFlippedH()/isFlippedV()), but the
-	// value has to round-trip: scripts read it back to accumulate a drag. The
+	// The value has to round-trip: scripts read it back to accumulate a drag. The
 	// score overwrites it next frame unless the sprite is puppeted.
 	case kTheRotation:
 	case kTheSkew: {
@@ -2301,9 +2300,10 @@ void Lingo::setTheSprite(Datum &id1, int field, Datum &d) {
 		int32 angle = (int32)(degrees * 100.0 + (degrees < 0 ? -0.5 : 0.5));
 		int32 &target = (field == kTheRotation) ? sprite->_angleRot : sprite->_angleSkew;
 		if (angle != target) {
+			bool wasRotated = sprite->isRotated();
 			target = angle;
 			channel->setDirty();
-			updateFlippedWidget(channel, wasFlippedH, wasFlippedV);
+			updateFlippedWidget(channel, wasFlippedH, wasFlippedV, wasRotated || sprite->isRotated());
 		}
 		break;
 	}

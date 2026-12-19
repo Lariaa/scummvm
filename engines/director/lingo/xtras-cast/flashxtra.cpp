@@ -320,19 +320,35 @@ bool FlashXtraCastMember::needsRedraw(Channel *channel) {
 	return state->player->getSignature() != state->signature;
 }
 
+// Where in the sprite a point of the stage lies, from 0 to 1
+static bool toMovie(Channel *channel, const Common::Point &pos, float &u, float &v) {
+	Common::Rect bbox = channel->_sprite->getUnrotatedBbox();
+	if (bbox.width() <= 0 || bbox.height() <= 0)
+		return false;
+
+	double x = pos.x;
+	double y = pos.y;
+	if (channel->_sprite->isRotated())
+		channel->_sprite->rotatePoint(x, y, true);
+	u = (float)((x - bbox.left) / bbox.width());
+	v = (float)((y - bbox.top) / bbox.height());
+	return true;
+}
+
 void FlashXtraCastMember::mouseButton(Channel *channel, const Common::Point &pos, bool release) {
 	FlashSpriteState *state = getStartedState(channel);
 	if (!state)
 		return;
 
-	Common::Rect bbox = channel->getBbox();
-	if (bbox.width() <= 0 || bbox.height() <= 0)
+	float u, v;
+	if (!toMovie(channel, pos, u, v))
 		return;
 
+	Common::Rect bbox = channel->getBbox();
 	debugC(3, kDebugEvents, "FlashXtraCastMember::mouseButton(): cast %d, %s at %d,%d",
 			_castId, release ? "release" : "press", pos.x - bbox.left, pos.y - bbox.top);
 
-	state->player->click((float)(pos.x - bbox.left) / bbox.width(), (float)(pos.y - bbox.top) / bbox.height(), release);
+	state->player->click(u, v, release);
 	playSounds(*state);
 }
 
@@ -358,10 +374,10 @@ static void runLingo(const Common::String &code) {
 // "FSCommand:" reaches on FSCommand, and anything else on getURL.
 void FlashXtraCastMember::mouseMove(Channel *channel, const Common::Point &pos) {
 	FlashSpriteState *state = channel->_flash.get();
-	Common::Rect bbox = channel->getBbox();
-	if (!state || bbox.width() <= 0 || bbox.height() <= 0)
+	float u, v;
+	if (!state || !toMovie(channel, pos, u, v))
 		return;
-	state->player->mouseMove((float)(pos.x - bbox.left) / bbox.width(), (float)(pos.y - bbox.top) / bbox.height());
+	state->player->mouseMove(u, v);
 	playSounds(*state);
 }
 
@@ -738,9 +754,12 @@ Graphics::MacWidget *FlashXtraCastMember::createWidget(Common::Rect &bbox, Chann
 
 	state->signature = state->player->getSignature();
 
-	if (_still.w != bbox.width() || _still.h != bbox.height() || _stillSignature != state->signature) {
+	const bool rotated = channel->_sprite->isRotated();
+	const Common::Rect upright = rotated ? channel->_sprite->getUnrotatedBbox() : bbox;
+
+	if (_still.w != upright.width() || _still.h != upright.height() || _stillSignature != state->signature) {
 		uint32 start = g_system->getMillis();
-		state->player->render(bbox.width(), bbox.height(), _still);
+		state->player->render(upright.width(), upright.height(), _still);
 		_stillSignature = state->signature;
 		// Leave the engine at least as much time as drawing took
 		uint32 end = g_system->getMillis();
@@ -748,7 +767,7 @@ Graphics::MacWidget *FlashXtraCastMember::createWidget(Common::Rect &bbox, Chann
 		state->statsDraws++;
 		state->statsDrawTime += end - start;
 		debugC(5, kDebugImages, "FlashXtraCastMember::createWidget(): cast %d, frame %d, %dx%d, %d ms",
-				_castId, state->player->getFrame(), bbox.width(), bbox.height(), end - start);
+				_castId, state->player->getFrame(), upright.width(), upright.height(), end - start);
 	}
 
 	Graphics::Surface source;
@@ -760,7 +779,14 @@ Graphics::MacWidget *FlashXtraCastMember::createWidget(Common::Rect &bbox, Chann
 
 	Graphics::Surface *converted = source.convertTo(g_director->_wm->_pixelformat, nullptr, 0,
 			g_director->_wm->getPalette(), g_director->_wm->getPaletteSize());
-	widget->getSurface()->blitFrom(*converted);
+	if (rotated) {
+		// Channel::getMask() keeps the corners around the turned picture clear
+		Graphics::Surface *surface = widget->getSurface()->surfacePtr();
+		widget->getSurface()->fillRect(Common::Rect(surface->w, surface->h), g_director->_wm->_colorWhite);
+		channel->_sprite->rotateSurface(converted, *surface);
+	} else {
+		widget->getSurface()->blitFrom(*converted);
+	}
 	converted->free();
 	delete converted;
 

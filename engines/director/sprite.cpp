@@ -31,6 +31,7 @@
 #include "director/castmember/movie.h"
 #include "director/castmember/shape.h"
 #include "director/castmember/text.h"
+#include "director/lingo/xtras-cast/flashxtra.h"
 
 namespace Director {
 
@@ -603,8 +604,7 @@ void Sprite::setHeight(int h) {
 }
 
 // D7 and later store a rotation and a skew per sprite (frame.cpp, sprite record
-// fields 28 and 32) in hundredths of a degree. We cannot draw an arbitrary
-// angle, but the half turns are exactly the axis flips we can already do:
+// fields 28 and 32) in hundredths of a degree. The half turns are the axis flips:
 // rotating by 180 degrees negates both axes, and a skew of 180 degrees turns the
 // sprite's vertical axis around, negating only that one. Combining the two
 // therefore mirrors horizontally.
@@ -615,9 +615,9 @@ void Sprite::setHeight(int h) {
 // pixels to the right of the body -- the mirrored parts landed on the wrong side
 // of that shared anchor.
 //
-// Any other angle is left alone, as before. Reporting them would be noise: the
-// same corpus has plenty of genuine 45, 60 and 330 degree rotations we still
-// cannot draw.
+// Any other rotation of a bitmap is drawn by rotateSurface(), and every rotation
+// of a Flash movie. A skew by anything
+// but a half turn is still left out.
 static bool isHalfTurn(int32 hundredthsOfADegree) {
 	if (!hundredthsOfADegree)
 		return false;
@@ -643,7 +643,95 @@ bool Sprite::isFlippedV() {
 	return flip != (isHalfTurn(_angleRot) != isHalfTurn(_angleSkew));
 }
 
+bool Sprite::isRotated() {
+	if (_angleRot % 36000 == 0 || !_cast || _width <= 0 || _height <= 0)
+		return false;
+	if (_cast->_type == kCastBitmap)
+		return _angleRot % 18000 != 0;
+	return _cast->_type == kCastXtra && dynamic_cast<FlashXtraCastMember *>(_cast);
+}
+
+// A sprite turns clockwise around its loc, where the registration point lies
+void Sprite::rotatePoint(double &x, double &y, bool back) {
+	int32 angle = _angleRot % 36000;
+	if (angle < 0)
+		angle += 36000;
+
+	// Exact for the quarter turns, so that tiles still meet
+	double s, c;
+	if (angle % 9000) {
+		s = sin(angle * M_PI / 18000.0);
+		c = cos(angle * M_PI / 18000.0);
+	} else {
+		s = angle == 9000 ? 1 : (angle == 27000 ? -1 : 0);
+		c = angle == 0 ? 1 : (angle == 18000 ? -1 : 0);
+	}
+	if (back)
+		s = -s;
+
+	double dx = x - _startPoint.x;
+	double dy = y - _startPoint.y;
+	x = _startPoint.x + dx * c - dy * s;
+	y = _startPoint.y + dx * s + dy * c;
+}
+
+void Sprite::rotateSurface(const Graphics::Surface *source, Graphics::Surface &target) {
+	const Common::Rect from = getUnrotatedBbox();
+	const Common::Rect to = getBbox(false);
+
+	if (target.w != to.width() || target.h != to.height()
+			|| (source && (source->w != from.width() || source->h != from.height() || source->format != target.format)))
+		return;
+
+	// Steps in the source for one pixel to the right and one down
+	double ox = to.left + 0.5, oy = to.top + 0.5;
+	double rx = ox + 1, ry = oy;
+	double bx = ox, by = oy + 1;
+	rotatePoint(ox, oy, true);
+	rotatePoint(rx, ry, true);
+	rotatePoint(bx, by, true);
+
+	const int bpp = target.format.bytesPerPixel;
+	for (int y = 0; y < target.h; y++) {
+		byte *dst = (byte *)target.getBasePtr(0, y);
+		for (int x = 0; x < target.w; x++, dst += bpp) {
+			double sx = ox + x * (rx - ox) + y * (bx - ox) - from.left;
+			double sy = oy + x * (ry - oy) + y * (by - oy) - from.top;
+			if (sx < 0 || sy < 0 || sx >= from.width() || sy >= from.height())
+				continue;
+			if (source)
+				memcpy(dst, source->getBasePtr((int)sx, (int)sy), bpp);
+			else
+				memset(dst, 0xff, bpp);
+		}
+	}
+}
+
+// The rectangle around the turned sprite
 Common::Rect Sprite::getBbox(bool unstretched) {
+	Common::Rect result = getUnrotatedBbox();
+	if (!isRotated())
+		return result;
+
+	double left = 0, top = 0, right = 0, bottom = 0;
+	for (int i = 0; i < 4; i++) {
+		double x = (i & 1) ? result.right : result.left;
+		double y = (i & 2) ? result.bottom : result.top;
+		rotatePoint(x, y, false);
+		left = i ? MIN(left, x) : x;
+		right = i ? MAX(right, x) : x;
+		top = i ? MIN(top, y) : y;
+		bottom = i ? MAX(bottom, y) : y;
+	}
+
+	const double slack = 0.0001;
+	return Common::Rect((int16)CLIP<double>(floor(left + slack), -32768, 32766),
+			(int16)CLIP<double>(floor(top + slack), -32768, 32766),
+			(int16)CLIP<double>(ceil(right - slack), -32767, 32767),
+			(int16)CLIP<double>(ceil(bottom - slack), -32767, 32767));
+}
+
+Common::Rect Sprite::getUnrotatedBbox() {
 	Common::Rect result(_width, _height);
 	// If this is a cast member, use the cast member's getBbox function
 	// so we start with a rect containing the correct registration offset.

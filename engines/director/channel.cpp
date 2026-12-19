@@ -348,6 +348,39 @@ Graphics::ManagedSurface *Channel::getSurface() {
 }
 
 const Graphics::Surface *Channel::getMask(bool forceMatte) {
+	const Graphics::Surface *mask = getUnrotatedMask(forceMatte);
+	return _sprite->isRotated() ? rotateMask(mask) : mask;
+}
+
+const Graphics::Surface *Channel::rotateMask(const Graphics::Surface *source) {
+	const bool isBitmap = _sprite->_cast->_type == kCastBitmap;
+	const uint32 version = isBitmap ? ((BitmapCastMember *)_sprite->_cast)->_matteVersion : 0;
+	const Common::Rect upright = _sprite->getUnrotatedBbox();
+	const Common::Rect bbox = getBbox();
+	const bool flipH = _sprite->isFlippedH();
+	const bool flipV = _sprite->isFlippedV();
+
+	// The mask of the mask ink is made anew every time
+	bool keep = !_mask || source != &_mask->rawSurface();
+	if (keep && _rotatedMask && _rotatedMask->source == source && _rotatedMask->castId == _sprite->_castId
+			&& _rotatedMask->version == version && _rotatedMask->angle == _sprite->_angleRot
+			&& _rotatedMask->upright == upright && _rotatedMask->flipH == flipH && _rotatedMask->flipV == flipV)
+		return &_rotatedMask->surface.rawSurface();
+
+	_rotatedMask = Common::SharedPtr<RotatedMask>(new RotatedMask());
+	_rotatedMask->surface.create(bbox.width(), bbox.height(), Graphics::PixelFormat::createFormatCLUT8());
+	_rotatedMask->source = keep ? source : nullptr;
+	_rotatedMask->castId = keep ? _sprite->_castId : CastMemberID();
+	_rotatedMask->version = version;
+	_rotatedMask->angle = _sprite->_angleRot;
+	_rotatedMask->upright = upright;
+	_rotatedMask->flipH = flipH;
+	_rotatedMask->flipV = flipV;
+	_sprite->rotateSurface(source, *_rotatedMask->surface.surfacePtr());
+	return &_rotatedMask->surface.rawSurface();
+}
+
+const Graphics::Surface *Channel::getUnrotatedMask(bool forceMatte) {
 	if (!_sprite->_cast || _sprite->_spriteType == kTextSprite)
 		return nullptr;
 
@@ -396,7 +429,7 @@ const Graphics::Surface *Channel::getMask(bool forceMatte) {
 	if (_sprite->_ink == kInkTypeMask)
 		needsMatte = false;
 
-	Common::Rect bbox(getBbox());
+	Common::Rect bbox(_sprite->getUnrotatedBbox());
 
 	if (needsMatte || forceMatte) {
 		// Mattes are only supported in bitmaps for now. Shapes don't need mattes,
@@ -663,6 +696,11 @@ bool hasTextCastMember(Sprite *sprite) {
 	return false;
 }
 
+// Half turns are covered by the flips
+static bool turnsDiffer(Sprite *a, Sprite *b) {
+	return a->_angleRot != b->_angleRot && (a->isRotated() || b->isRotated());
+}
+
 bool Channel::isDirty(Sprite *nextSprite) {
 	// When a sprite is puppeted setTheSprite ensures that the dirty flag here is
 	// set. Otherwise, we need to rerender when the position, bounding box, or
@@ -686,7 +724,8 @@ bool Channel::isDirty(Sprite *nextSprite) {
 			// flips separately -- a sprite that only turns around still has to be
 			// redrawn, and since D7 the flip can come from the angle fields.
 			_sprite->isFlippedH() != nextSprite->isFlippedH() ||
-			_sprite->isFlippedV() != nextSprite->isFlippedV();
+			_sprite->isFlippedV() != nextSprite->isFlippedV() ||
+			turnsDiffer(_sprite, nextSprite);
 		if (!_sprite->_moveable)
 			isDirtyFlag |= _sprite->getPosition() != nextSprite->getPosition();
 		if (isStretched() && !hasTextCastMember(_sprite))
@@ -729,6 +768,13 @@ CollisionTest Channel::isMouseIn(const Common::Point &pos) {
 
 	const Common::Rect bbox = getBbox();
 
+	if (_sprite->isRotated()) {
+		if (!bbox.contains(pos))
+			return kCollisionNo;
+		const Graphics::Surface *mask = getCollisionMask(_sprite->_ink == kInkTypeMatte);
+		return mask->getPixel(pos.x - bbox.left, pos.y - bbox.top) ? kCollisionYes : kCollisionNo;
+	}
+
 	if (_sprite->_cast) {
 		return _sprite->_cast->isWithin(bbox, pos, _sprite->_ink, _sprite->isFlippedH(), _sprite->isFlippedV());
 	}
@@ -751,91 +797,79 @@ CollisionTest Channel::isMouseIn(const Common::Point &pos) {
 	return kCollisionYes;
 }
 
-bool Channel::isMatteIntersect(Channel *channel) {
-	Common::Rect myBbox = getBbox();
-	Common::Rect yourBbox = channel->getBbox();
-	Common::Rect intersectRect = myBbox.findIntersectingRect(yourBbox);
+const Graphics::Surface *Channel::getCollisionMask(bool outline) {
+	const Graphics::Surface *matte = nullptr;
+	if (outline && _sprite->_cast && _sprite->_cast->_type == kCastBitmap)
+		matte = ((BitmapCastMember *)_sprite->_cast)->getMatte(_sprite->getUnrotatedBbox(), _sprite->isFlippedH(), _sprite->isFlippedV());
 
-	if (intersectRect.isEmpty())
+	return _sprite->isRotated() ? rotateMask(matte) : matte;
+}
+
+// Whether two areas of the stage share a pixel. Without a mask all of the
+// rectangle counts.
+static bool masksIntersect(const Common::Rect &a, const Graphics::Surface *maskA, const Common::Rect &b, const Graphics::Surface *maskB) {
+	Common::Rect both = a.findIntersectingRect(b);
+	if (both.isEmpty())
 		return false;
-	Graphics::Surface *myMatte = nullptr;
-	Graphics::Surface *yourMatte = nullptr;
 
-	if (_sprite->_cast && _sprite->_cast->_type == kCastBitmap)
-		myMatte = ((BitmapCastMember *)_sprite->_cast)->getMatte(myBbox, _sprite->isFlippedH(), _sprite->isFlippedV());
-	if (channel->_sprite->_cast && channel->_sprite->_cast->_type == kCastBitmap)
-		yourMatte = ((BitmapCastMember *)channel->_sprite->_cast)->getMatte(yourBbox, channel->_sprite->isFlippedH(), channel->_sprite->isFlippedV());
+	for (int y = both.top; y < both.bottom; y++) {
+		const byte *pa = maskA ? (const byte *)maskA->getBasePtr(both.left - a.left, y - a.top) : nullptr;
+		const byte *pb = maskB ? (const byte *)maskB->getBasePtr(both.left - b.left, y - b.top) : nullptr;
 
-	if (myMatte && yourMatte) {
-		for (int i = intersectRect.top; i < intersectRect.bottom; i++) {
-			const byte *my = (const byte *)myMatte->getBasePtr(intersectRect.left - myBbox.left, i - myBbox.top);
-			const byte *your = (const byte *)yourMatte->getBasePtr(intersectRect.left - yourBbox.left, i - yourBbox.top);
-
-			for (int j = intersectRect.left; j < intersectRect.right; j++, my++, your++)
-				if (*my && *your)
-					return true;
-		}
+		for (int x = 0; x < both.width(); x++)
+			if ((!pa || pa[x]) && (!pb || pb[x]))
+				return true;
 	}
 
 	return false;
+}
+
+bool Channel::isMatteIntersect(Channel *channel) {
+	const Graphics::Surface *myMatte = getCollisionMask(true);
+	const Graphics::Surface *yourMatte = channel->getCollisionMask(true);
+
+	return myMatte && yourMatte && masksIntersect(getBbox(), myMatte, channel->getBbox(), yourMatte);
 }
 
 bool Channel::isMatteBoxIntersect(Channel *channel) {
-	Common::Rect myBbox = getBbox();
-	Common::Rect yourBbox = channel->getBbox();
-	Common::Rect intersectRect = myBbox.findIntersectingRect(yourBbox);
+	const Graphics::Surface *myMatte = getCollisionMask(true);
 
-	if (intersectRect.isEmpty())
-		return false;
-	Graphics::Surface *myMatte = nullptr;
-
-	if (_sprite->_cast && _sprite->_cast->_type == kCastBitmap)
-		myMatte = ((BitmapCastMember *)_sprite->_cast)->getMatte(myBbox, _sprite->isFlippedH(), _sprite->isFlippedV());
-
-	if (myMatte) {
-		for (int i = intersectRect.top; i < intersectRect.bottom; i++) {
-			const byte *my = (const byte *)myMatte->getBasePtr(intersectRect.left - myBbox.left, i - myBbox.top);
-
-			for (int j = intersectRect.left; j < intersectRect.right; j++, my++)
-				if (*my)
-					return true;
-		}
-	}
-
-	return false;
+	return myMatte && masksIntersect(getBbox(), myMatte, channel->getBbox(), channel->getCollisionMask(false));
 }
 
+// "Compares the position of two sprites to determine whether the quad of
+// sprite1 touches (intersects) the quad of sprite2" -- so a turned sprite does
+// not count with the whole rectangle around it
+bool Channel::isBoxIntersect(Channel *channel) {
+	if (!_sprite->isRotated() && !channel->_sprite->isRotated())
+		return getBbox().intersects(channel->getBbox());
+
+	return masksIntersect(getBbox(), getCollisionMask(false), channel->getBbox(), channel->getCollisionMask(false));
+}
 
 // this contains channel. i.e. myBox contain yourBox
 bool Channel::isMatteWithin(Channel *channel) {
 	Common::Rect myBbox = getBbox();
 	Common::Rect yourBbox = channel->getBbox();
-	Common::Rect intersectRect = myBbox.findIntersectingRect(yourBbox);
 
 	if (!myBbox.contains(yourBbox))
 		return false;
-	Graphics::Surface *myMatte = nullptr;
-	Graphics::Surface *yourMatte = nullptr;
 
-	if (_sprite->_cast && _sprite->_cast->_type == kCastBitmap)
-		myMatte = ((BitmapCastMember *)_sprite->_cast)->getMatte(myBbox, _sprite->isFlippedH(), _sprite->isFlippedV());
-	if (channel->_sprite->_cast && channel->_sprite->_cast->_type == kCastBitmap)
-		yourMatte = ((BitmapCastMember *)channel->_sprite->_cast)->getMatte(yourBbox, channel->_sprite->isFlippedH(), channel->_sprite->isFlippedV());
+	const Graphics::Surface *myMatte = getCollisionMask(true);
+	const Graphics::Surface *yourMatte = channel->getCollisionMask(true);
+	if (!myMatte || !yourMatte)
+		return false;
 
-	if (myMatte && yourMatte) {
-		for (int i = intersectRect.top; i < intersectRect.bottom; i++) {
-			const byte *my = (const byte *)myMatte->getBasePtr(intersectRect.left - myBbox.left, i - myBbox.top);
-			const byte *your = (const byte *)yourMatte->getBasePtr(intersectRect.left - yourBbox.left, i - yourBbox.top);
+	for (int i = yourBbox.top; i < yourBbox.bottom; i++) {
+		const byte *my = (const byte *)myMatte->getBasePtr(yourBbox.left - myBbox.left, i - myBbox.top);
+		const byte *your = (const byte *)yourMatte->getBasePtr(0, i - yourBbox.top);
 
-			for (int j = intersectRect.left; j < intersectRect.right; j++, my++, your++)
-				if (!*my && *your)
-					return false;
-		}
-
-		return true;
+		for (int j = yourBbox.left; j < yourBbox.right; j++, my++, your++)
+			if (!*my && *your)
+				return false;
 	}
 
-	return false;
+	return true;
 }
 
 bool Channel::isActiveVideo() {
@@ -926,6 +960,10 @@ void Channel::setClean(Sprite *nextSprite, bool partial) {
 	// if spriteType is changing, then we may need to re-create the widget since spriteType will guide when we creating widget
 	bool spriteTypeChanged = _sprite->_spriteType != nextSprite->_spriteType;
 
+	// A turned picture is drawn into the widget, whose size depends on the angle
+	const int32 previousAngle = _sprite->_angleRot;
+	const bool wasRotated = _sprite->isRotated();
+
 	if (nextSprite) {
 		// for the non-puppet QDShape, since we won't use isDirty to check whether the QDShape is changed.
 		// so we may always keep the sprite info because we need it to draw QDShape.
@@ -986,7 +1024,8 @@ void Channel::setClean(Sprite *nextSprite, bool partial) {
 	// for the dirty puppet sprites, we will always replaceWidget since previousCastId is 0, but we shouldn't replace the widget of there are only position changing
 	// e.g. we won't want a puppet editable text sprite changing because that will cause the loss of text.
 	if (replace) {
-		replaceWidget(previousCastId, dimsChanged || spriteTypeChanged);
+		bool turned = _sprite->_angleRot != previousAngle && (wasRotated || _sprite->isRotated());
+		replaceWidget(previousCastId, dimsChanged || spriteTypeChanged || turned);
 	}
 
 	updateTextCast();
@@ -1189,7 +1228,8 @@ bool Channel::canKeepWidget(Sprite *currentSprite, Sprite *nextSprite) {
 		// The widget holds already flipped pixels, so the same cast member drawn
 		// the other way round needs a new one.
 		if (currentSprite->isFlippedH() != nextSprite->isFlippedH() ||
-				currentSprite->isFlippedV() != nextSprite->isFlippedV())
+				currentSprite->isFlippedV() != nextSprite->isFlippedV() ||
+				turnsDiffer(currentSprite, nextSprite))
 			return false;
 		return true;
 	}

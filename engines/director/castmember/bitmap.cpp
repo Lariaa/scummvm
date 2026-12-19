@@ -592,6 +592,25 @@ Graphics::MacWidget *BitmapCastMember::createWidget(Common::Rect &bbox, Channel 
 				_castId, srcSurface->w, srcSurface->h);
 		Common::Rect dims = widget->getDimensions();
 		widget->getSurface()->fillRect(Common::Rect(dims.width(), dims.height()), g_director->_wm->_colorWhite);
+	} else if (channel && channel->_sprite && channel->_sprite->isRotated()) {
+		// Channel::getMask() keeps the corners around the turned picture clear
+		Graphics::Surface *surface = widget->getSurface()->surfacePtr();
+		widget->getSurface()->fillRect(Common::Rect(surface->w, surface->h), g_director->_wm->_colorWhite);
+
+		Common::Rect upright = channel->_sprite->getUnrotatedBbox();
+		Graphics::Surface picture;
+		picture.create(upright.width(), upright.height(), surface->format);
+		copyStretchImg(srcSurface, &picture, _initialRect, upright, pal);
+
+		Common::Rect whole(picture.w, picture.h);
+		if (channel->_sprite->isFlippedH())
+			picture.flipHorizontal(whole);
+		if (channel->_sprite->isFlippedV())
+			picture.flipVertical(whole);
+
+		channel->_sprite->rotateSurface(&picture, *surface);
+		picture.free();
+		return widget;
 	} else {
 		// scale for drawing a different size sprite
 		copyStretchImg(
@@ -870,6 +889,8 @@ bool BitmapCastMember::isModified() {
 }
 
 void BitmapCastMember::createMatte() {
+	_matteVersion++;
+
 	// Like background trans, but all white pixels NOT ENCLOSED by coloured pixels
 	// are transparent
 	//

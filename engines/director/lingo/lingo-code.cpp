@@ -1055,7 +1055,7 @@ void LC::c_intersects() {
 	} else if ((s2IsBitmap && sprite2->_sprite->_ink == kInkTypeMatte)) {
 		g_lingo->push(Datum(sprite2->isMatteBoxIntersect(sprite1)));
 	} else {
-		g_lingo->push(Datum(sprite2->getBbox().intersects(sprite1->getBbox())));
+		g_lingo->push(Datum(sprite2->isBoxIntersect(sprite1)));
 	}
 }
 

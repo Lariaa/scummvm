@@ -93,6 +93,8 @@ public:
 	// does not keep the previous side's mask.
 	bool _matteFlipH = false;
 	bool _matteFlipV = false;
+	// Counts the flood fills, for those who keep a copy of the matte
+	uint32 _matteVersion = 0;
 	// Whether the matte came from the artist's own alpha channel rather than from
 	// the flood fill. The alpha channel can be trusted for any ink; the flood
 	// fill is a guess and must only be used where an ink asked for a matte.
