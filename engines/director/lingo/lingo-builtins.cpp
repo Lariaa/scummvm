@@ -90,7 +90,7 @@ static const BuiltinProto builtins[] = {
 	{ "handlers",		LB::b_handlers,		1, 1, 800, FBLTIN },	//							D8 f
 	// Lists
 	{ "add",			LB::b_add,			2, 2, 400, HBLTIN_LIST },	//			D4 handler
-	{ "addAt",			LB::b_addAt,		3, 3, 400, HBLTIN_LIST },	//			D4 h
+	{ "addAt",			LB::b_addAt,		2, 3, 400, HBLTIN_LIST },	//			D4 h
 	{ "addProp",		LB::b_addProp,		3, 3, 400, HBLTIN_LIST },	//			D4 h
 	{ "append",			LB::b_append,		2, 2, 400, HBLTIN_LIST },	//			D4 h
 	{ "count",			LB::b_count,		1, 2, 400, FBLTIN_LIST },	//			D4 f
@@ -1036,6 +1036,14 @@ void LB::b_add(int nargs) {
 }
 
 void LB::b_addAt(int nargs) {
+	// Without a position the value goes to the end. Oscar's Creative Workshop
+	// moves the crates of its apple game with addAt(liste2, 10) and then looks
+	// for the crate with getLast(liste2) (Sz11.dxr, "2steine" to "4steine").
+	if (nargs == 2) {
+		b_add(nargs);
+		return;
+	}
+
 	Datum value = g_lingo->pop();
 	Datum indexD = g_lingo->pop();
 	Datum list = g_lingo->pop();
