@@ -3039,7 +3039,12 @@ void Lingo::getObjectProp(Datum &obj, Common::String &propName) {
 		return;
 	} else if (obj.type == SPRITEREF) {
 		Common::String key = Common::String::format("%d%s", kTheSprite, propName.c_str());
-		if (_theEntityFields.contains(key)) {
+		if (propName.equalsIgnoreCase("spriteNum")) {
+			// Oscar's apple game lets only the top crate of a pile be dragged and
+			// finds it with `sprite(spriteNum).spriteNum = getLast(liste1)`
+			// (Sz11.dxr, "3steine"). VOID matched none, so no crate moved.
+			d = Datum(obj.u.i);
+		} else if (_theEntityFields.contains(key)) {
 			d = getTheSprite(obj, _theEntityFields[key]->field);
 		}
 		g_lingo->push(d);
