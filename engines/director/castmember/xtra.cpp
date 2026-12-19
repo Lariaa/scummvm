@@ -30,6 +30,7 @@
 #include "director/lingo/lingo-the.h"
 #include "director/lingo/xtras-cast/cursorxtra.h"
 #include "director/lingo/xtras-cast/directmediaxtra.h"
+#include "director/lingo/xtras-cast/dmwavesxtra.h"
 #include "director/lingo/xtras-cast/flashxtra.h"
 #include "director/lingo/xtras-cast/fontxtra.h"
 #include "director/lingo/xtras-cast/textxtra.h"
@@ -47,6 +48,7 @@ static const XtraCastMemberProto xtraCastMemberProtos[] = {
 	// Tabuleiro's DirectMedia Xtra. The symbolString in DIRECTME.X32 is
 	// "TBDIRECTMEDIA"; "DirectMedia" is its display name and the xlib side.
 	{ "TBDirectMedia", DirectMediaXtra::createCastMember },
+	{ "DMWaves", DmWavesXtra::createCastMember },
 	{ "text", TextXtra::createCastMember },
 	{ "font", FontXtra::createCastMember },
 	{ "flash", FlashXtra::createCastMember },

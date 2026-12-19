@@ -47,6 +47,7 @@
 #include "director/sprite.h"
 #include "director/window.h"
 #include "director/lingo/lingo-object.h"
+#include "director/lingo/xtras-cast/dmwavesxtra.h"
 #include "director/lingo/xtras-cast/flashxtra.h"
 #include "director/castmember/castmember.h"
 #include "director/castmember/filmloop.h"
@@ -1073,6 +1074,12 @@ void Score::incrementFilmLoops() {
 			// A movie cast member steps its own embedded score like a normal
 			// movie, not the film loop flipbook.
 			((MovieCastMember *)it->_sprite->_cast)->update();
+		} else if (type == kCastBitmap && it->_sprite->_cast->_sourceType == kCastXtra) {
+			DmWavesCastMember *waves = dynamic_cast<DmWavesCastMember *>(it->_sprite->_cast);
+			if (waves && waves->step()) {
+				it->replaceWidget(CastMemberID(), true);
+				it->setNeedsDraw();
+			}
 		} else if (type == kCastFilmLoop && !filmLoopsFrozen) {
 			FilmLoopCastMember *fl = ((FilmLoopCastMember *)it->_sprite->_cast);
 			if (fl->_score && !fl->_score->_scoreCache.empty()) {

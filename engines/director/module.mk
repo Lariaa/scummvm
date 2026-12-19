@@ -197,6 +197,7 @@ MODULE_OBJS = \
 	lingo/xlibs/y/yasix.o \
 	lingo/xtras-cast/cursorxtra.o \
 	lingo/xtras-cast/directmediaxtra.o \
+	lingo/xtras-cast/dmwavesxtra.o \
 	lingo/xtras-cast/flashxtra.o \
 	lingo/xtras-cast/fontxtra.o \
 	lingo/xtras-cast/swf.o \
