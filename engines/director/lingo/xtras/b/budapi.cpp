@@ -526,8 +526,40 @@ XOBJSTUB(BudAPIXtra::m_baDeleteReg, 0)
 XOBJSTUB(BudAPIXtra::m_baRegKeyList, 0)
 XOBJSTUB(BudAPIXtra::m_baRegValueList, 0)
 XOBJSTUB(BudAPIXtra::m_baSoundCard, 0)
-XOBJSTUB(BudAPIXtra::m_baFontInstalled, 0)
-XOBJSTUB(BudAPIXtra::m_baFontList, 0)
+// The fonts a stock Windows 98 or 2000 system carries. Oscar's Creative Workshop
+// (oscarP&P.dxr) asks for baFontList("all") and calls getPos() on the answer to
+// pick the fonts for its text tool; the stub's 0 made getPos() fail and stopped
+// the movie.
+static const char *const budapiSystemFonts[] = {
+	"Arial", "Arial Black", "Comic Sans MS", "Courier", "Courier New", "Georgia",
+	"Impact", "Microsoft Sans Serif", "MS Sans Serif", "MS Serif", "Small Fonts",
+	"Symbol", "System", "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana",
+	"Webdings", "Wingdings", nullptr
+};
+
+void BudAPIXtra::m_baFontInstalled(int nargs) {
+	ARGNUMCHECK(2);
+	/* style */ g_lingo->pop();
+	Common::String name = g_lingo->pop().asString();
+	int found = 0;
+	for (int i = 0; budapiSystemFonts[i]; i++) {
+		if (name.equalsIgnoreCase(budapiSystemFonts[i]))
+			found = 1;
+	}
+	g_lingo->push(Datum(found));
+}
+
+void BudAPIXtra::m_baFontList(int nargs) {
+	// baFontList(type): type is "all", "truetype" or "bitmap"; the same list
+	// serves every one of them.
+	g_lingo->dropStack(nargs);
+	Datum list;
+	list.type = ARRAY;
+	list.u.farr = new FArray;
+	for (int i = 0; budapiSystemFonts[i]; i++)
+		list.u.farr->arr.push_back(Datum(Common::String(budapiSystemFonts[i])));
+	g_lingo->push(list);
+}
 XOBJSTUB(BudAPIXtra::m_baFontStyleList, 0)
 XOBJSTUB(BudAPIXtra::m_baCommandArgs, 0)
 XOBJSTUB(BudAPIXtra::m_baPrevious, 0)
