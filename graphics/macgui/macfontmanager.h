@@ -310,6 +310,7 @@ private:
 	Common::HashMap<const Graphics::Font *, bool> _unicodeFonts;
 
 	Common::HashMap<Common::String, Common::SeekableReadStream *> _ttfData;
+	Common::Array<Common::SeekableReadStream *> _replacedTTFData;
 
 	// The advance widths a font carried with it, by font id, waiting for a
 	// substitute to lend its letters to. See registerFontAdvanceWidths().

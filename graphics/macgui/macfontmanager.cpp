@@ -188,6 +188,8 @@ MacFontManager::~MacFontManager() {
 		delete it._value;
 	for (auto &it: _ttfData)
 		delete it._value;
+	for (auto &it: _replacedTTFData)
+		delete it;
 	for (auto &it: _fontRegistry)
 		delete it._value;
 	for (auto &it: _winFontRegistry)
@@ -849,8 +851,11 @@ void MacFontManager::registerFontData(int fontId, Common::SeekableReadStream *st
 	// hand-built "<name>-0-0" would not match what the lookup forms.
 	Common::String key = getFontName((uint16)fontId, 0, kMacFontRegular);
 
+	// A movie that brings the same font as the one before it registers it
+	// again, while fonts generated from the first copy are still in use and
+	// read from that stream. So it has to outlive its replacement.
 	if (_ttfData.contains(key))
-		delete _ttfData[key];
+		_replacedTTFData.push_back(_ttfData[key]);
 
 	_ttfData[key] = stream;
 
@@ -866,15 +871,16 @@ void MacFontManager::registerFontAdvanceWidths(int fontId, const Common::HashMap
 	// Keyed by id, not by the name-size-slant string registerFontData() uses:
 	// the widths hold for the family at every size, and the scaling happens
 	// where the size is known.
-	if (_advanceWidths.contains(fontId))
-		delete _advanceWidths[fontId];
+	// An entry that is already there is filled in again, not replaced: the
+	// wrappers applyAdvanceWidths() handed out point at its widths.
+	if (!_advanceWidths.contains(fontId))
+		_advanceWidths[fontId] = new AdvanceWidths();
 
-	AdvanceWidths *aw = new AdvanceWidths();
+	AdvanceWidths *aw = _advanceWidths[fontId];
 	aw->widths = widths;
 	aw->unitsPerEm = unitsPerEm;
 	aw->ascent = MAX(0, ascent);
 	aw->descent = MAX(0, descent);
-	_advanceWidths[fontId] = aw;
 
 	debugC(1, kDebugLevelMacGUI, "MacFontManager::registerFontAdvanceWidths(): font id %d brought %d advance widths over %d units per em, rising %d and falling %d",
 			fontId, (int)widths.size(), unitsPerEm, aw->ascent, aw->descent);
