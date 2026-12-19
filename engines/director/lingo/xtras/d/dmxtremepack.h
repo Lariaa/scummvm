@@ -42,6 +42,7 @@ void close(ObjectType type);
 
 void m_new(int nargs);
 void m_DMXtremePackReg(int nargs);
+void m_DMWavesReg(int nargs);
 
 } // End of namespace DMXtremePackXtra
 

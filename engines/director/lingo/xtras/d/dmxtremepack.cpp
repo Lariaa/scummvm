@@ -57,6 +57,8 @@ static MethodProto xlibMethods[] = {
 
 static BuiltinProto xlibBuiltins[] = {
 	{ "DMXtremePackReg", DMXtremePackXtra::m_DMXtremePackReg, 1, 1, 500, HBLTIN },
+	// This one is in DMWaves.x32, which comes with the pack
+	{ "DMWavesReg", DMXtremePackXtra::m_DMWavesReg, 1, 1, 500, HBLTIN },
 	{ nullptr, nullptr, 0, 0, 0, VOIDSYM }
 };
 
@@ -99,5 +101,6 @@ void DMXtremePackXtra::m_new(int nargs) {
 }
 
 XOBJSTUB(DMXtremePackXtra::m_DMXtremePackReg, 0)
+XOBJSTUB(DMXtremePackXtra::m_DMWavesReg, 0)
 
 }
