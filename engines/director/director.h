@@ -316,6 +316,7 @@ public:
 
 	// used for quirks
 	byte _fpsLimit;
+	bool _flashWallQuirk = false;	// see quirkThevius()
 	TimeDate _forceDate;
 	uint32 _loadSlowdownFactor;
 	uint32 _loadSlowdownCooldownTime;

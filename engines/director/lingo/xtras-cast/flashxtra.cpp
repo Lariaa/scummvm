@@ -251,6 +251,7 @@ FlashSpriteState *FlashXtraCastMember::getState(Channel *channel) {
 		state->owner = channel->_sprite->_castId;
 		state->movie = _movie;
 		state->player.reset(new SWFPlayer(_movie.get(), &g_flashCodecs));
+		state->player->wallQuirk = g_director->_flashWallQuirk;
 		state->time = g_system->getMillis();
 	}
 

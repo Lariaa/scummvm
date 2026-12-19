@@ -130,6 +130,8 @@ public:
 	SWFEvents events;
 	// Set when the main timeline enters the frame its sound stream starts in
 	bool streamStarted = false;
+	// Bring the player's ship or car back when a wall has let it through
+	bool wallQuirk = false;
 
 private:
 	struct Clip {
@@ -247,6 +249,7 @@ private:
 	ASValue call(const ASObjectPtr &fn, const ASObjectPtr &thisObj, const Common::Array<ASValue> &args);
 	ASValue callFunction(const Common::String &name, Context &ctx, const Common::Array<ASValue> &args);
 	ASValue callMethod(const ASValue &target, const Common::String &name, Context &ctx, const Common::Array<ASValue> &args);
+	void liftOutOfWall(const Common::String &collision, const Common::Array<ASValue> &args);
 	ASValue callClipMethod(const ASObjectPtr &o, const Common::String &name, Context &ctx, const Common::Array<ASValue> &args);
 	ASValue construct(const Common::String &name, const Common::Array<ASValue> &args);
 	ASValue getVar(const Common::String &name, Context &ctx);

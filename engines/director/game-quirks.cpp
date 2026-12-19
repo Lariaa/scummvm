@@ -248,6 +248,14 @@ static void quirkForceFileIOXtra() {
 	g_director->_fileIOType = kXtraObj;
 }
 
+static void quirkThevius() {
+	// The minigames push what hits a wall back by its last step and turn it
+	// around. A crab that comes out of its cave right beside the player's ship
+	// can shove it through the wall, and from then on every step is taken back:
+	// the ship hangs out of sight and cannot be steered back in.
+	g_director->_flashWallQuirk = true;
+}
+
 static void quirkVideoForWindowsPalette() {
 	g_director->_vfwPaletteHack = true;
 }
@@ -389,6 +397,9 @@ const struct Quirk {
 	// Stay Tooned is D5, but expects the XObject version to be used.
 	{ "staytooned", Common::kPlatformWindows, &quirkForceFileIOXObj },
 	{ "staytooned", Common::kPlatformMacintosh, &quirkForceFileIOXObj },
+
+	// The player's ship gets stuck behind the walls of the minigames
+	{ "theviusraccoonus", Common::kPlatformWindows, &quirkThevius },
 
 	// Noir is D5, but expects the XObject version to be used.
 	{ "noir", Common::kPlatformWindows, &quirkForceFileIOXObj },

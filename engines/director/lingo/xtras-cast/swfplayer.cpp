@@ -1894,6 +1894,34 @@ ASValue SWFPlayer::callClipMethod(const ASObjectPtr &o, const Common::String &na
 	return ASValue();
 }
 
+// For Thievius Raccoonus: leftfloorCollision(body, wall) and its three sisters
+// have just run. If the player is still behind the wall, put them in front of
+// it, moving away from it. The crabs come and go through the walls and are
+// left alone.
+void SWFPlayer::liftOutOfWall(const Common::String &collision, const Common::Array<ASValue> &args) {
+	if (args.size() < 2 || args[0].type != ASValue::kObject || args[1].type != ASValue::kObject)
+		return;
+
+	ASObjectPtr body = args[0].obj;
+	ASValue owner = body->get("owningMC");
+	const Clip *c = owner.type == ASValue::kObject ? clip(owner.obj->path) : nullptr;
+	if (!c || (!c->name.equalsIgnoreCase("ship") && !c->name.equalsIgnoreCase("carSymbol")))
+		return;
+
+	bool vertical = collision.hasPrefixIgnoreCase("top") || collision.hasPrefixIgnoreCase("bottom");
+	// The wall lies towards the greater coordinates
+	bool far = collision.hasPrefixIgnoreCase("right") || collision.hasPrefixIgnoreCase("bottom");
+	const char *posName = vertical ? "ypos" : "xpos", *momName = vertical ? "ymom" : "xmom";
+
+	double sign = far ? 1 : -1;
+	double edge = args[1].obj->get(posName).toNumber() - sign * body->get("radius").toNumber();
+	if ((body->get(posName).toNumber() - edge) * sign <= 0)
+		return;
+
+	body->set(posName, ASValue::number(edge - sign * 0.01));
+	body->set(momName, ASValue::number(-sign * fabs(body->get(momName).toNumber())));
+}
+
 ASValue SWFPlayer::callMethod(const ASValue &target, const Common::String &name, Context &ctx, const Common::Array<ASValue> &args) {
 	ASValue a0 = args.empty() ? ASValue() : args[0];
 
@@ -2698,6 +2726,8 @@ ASValue SWFPlayer::run(uint32 offset, uint32 length, Context &ctx) {
 			popArgs(args);
 			Common::String name = nameValue.type == ASValue::kUndefined ? Common::String() : nameValue.toString();
 			stack.push_back(callMethod(target, name, ctx, args));
+			if (wallQuirk && name.hasSuffixIgnoreCase("floorCollision"))
+				liftOutOfWall(name, args);
 			break;
 		}
 		case 0x54: {	// InstanceOf
