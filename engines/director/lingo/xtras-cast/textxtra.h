@@ -86,6 +86,9 @@ public:
 
 	void load() override;
 
+	// Put text in at a place, for Lingo's `put ... after` and `put ... before`
+	void insertText(uint32 pos, const Common::U32String &str);
+
 	// Rebuild _ftext from _text and _styles. Every change to _text needs it.
 	void buildFormattedText();
 

@@ -54,6 +54,7 @@
 #include "director/lingo/lingo-object.h"
 #include "director/lingo/lingo-codegen.h"
 #include "director/lingo/lingo-utils.h"
+#include "director/lingo/xtras-cast/textxtra.h"
 
 #include "image/pict.h"
 
@@ -115,6 +116,8 @@ static const BuiltinProto builtins[] = {
 	{ "setaProp",		LB::b_setaProp,		3, 3, 400, HBLTIN_LIST },	//			D4 h
 	{ "setAt",			LB::b_setAt,		3, 3, 400, HBLTIN_LIST },	//			D4 h
 	{ "setContents",	LB::b_setContents,	2, 2, 400, HBLTIN },		//			D4 h, undocumented
+	{ "setContentsAfter", LB::b_setContentsAfter, 2, 2, 400, HBLTIN },	//			D7 h, undocumented
+	{ "setContentsBefore", LB::b_setContentsBefore, 2, 2, 400, HBLTIN },	//		D7 h, undocumented
 	{ "setProp",		LB::b_setProp,		3, 4, 400, HBLTIN_LIST },	//			D4 h, 4 args = chunk form
 	{ "sort",			LB::b_sort,			1, 1, 400, HBLTIN_LIST },	//			D4 h
 	// Files
@@ -1571,6 +1574,11 @@ void LB::b_getPropRef(int nargs) {
 	// one. The object and list forms want the value, so take it here.
 	Datum objValue = obj.isVarRef() ? obj.eval() : obj;
 
+	// A variable that holds a member stands for the text of that member:
+	// `put "Z" after m.line[1]` must not write into the variable
+	if (obj.isVarRef() && objValue.isCastRef())
+		obj = objValue;
+
 	if (objValue.type == OBJECT && prop.type == SYMBOL && objValue.u.obj->hasProp(*prop.u.s)) {
 		value = objValue.u.obj->getProp(*prop.u.s);
 	} else if (objValue.type == PARRAY) {
@@ -2063,6 +2071,72 @@ void LB::b_setContents(int nargs) {
 	Datum ref = g_lingo->pop();
 
 	g_lingo->varAssign(ref, value);
+}
+
+// The same for `put ... after` and `put ... before` a member or a computed
+// chunk. The decoder in Kommissar Kugelblitz writes everything it shows with
+//   put wht after member "input"
+// and its displays stayed empty whatever key was pressed. c_putafter() wants the
+// two arguments the other way round.
+//
+// A Text Xtra member keeps the styles of the text it has that way, where an
+// assignment leaves it with one.
+static bool insertIntoTextXtra(const Datum &ref, const Datum &value, bool after) {
+	const Datum &source = ref.type == CHUNKREF ? ref.u.cref->source : ref;
+	if (!source.isCastRef())
+		return false;
+
+	Movie *movie = g_director->getCurrentMovie();
+	TextXtraCastMember *member = movie ? dynamic_cast<TextXtraCastMember *>(movie->getCastMember(*source.u.cast)) : nullptr;
+	if (!member)
+		return false;
+
+	Common::U32String str = value.asString().decode(Common::kUtf8);
+	member->load();
+	uint32 size = member->_text.size();
+
+	if (ref.type != CHUNKREF) {
+		member->insertText(after ? size : 0, str);
+	} else if (ref.u.cref->start >= 0) {
+		member->insertText(after ? ref.u.cref->end : ref.u.cref->start, str);
+	} else if (after && ref.u.cref->type == kChunkLine) {
+		// Behind a line that is not there. Director adds the lines up to that
+		// one and then begins another: "W" after line 3 of a text with a
+		// single line made it four.
+		Common::U32String lines;
+		int count = LC::lastChunk(kChunkLine, source).u.cref->startChunk;
+		for (; count <= ref.u.cref->startChunk; count++)
+			lines += '\r';
+		member->insertText(size, lines + str);
+	} else {
+		return false;
+	}
+
+	return true;
+}
+
+void LB::b_setContentsAfter(int nargs) {
+	Datum value = g_lingo->pop();
+	Datum ref = g_lingo->pop();
+
+	if (insertIntoTextXtra(ref, value, true))
+		return;
+
+	g_lingo->push(value);
+	g_lingo->push(ref);
+	LC::c_putafter();
+}
+
+void LB::b_setContentsBefore(int nargs) {
+	Datum value = g_lingo->pop();
+	Datum ref = g_lingo->pop();
+
+	if (insertIntoTextXtra(ref, value, false))
+		return;
+
+	g_lingo->push(value);
+	g_lingo->push(ref);
+	LC::c_putbefore();
 }
 
 void LB::b_setProp(int nargs) {

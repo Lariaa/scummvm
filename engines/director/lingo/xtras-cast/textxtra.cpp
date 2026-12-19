@@ -1179,6 +1179,27 @@ Datum TextXtraCastMember::getField(int field) {
 	return d;
 }
 
+// The text around it keeps its styles, and what is new gets the style of the
+// place it is put at: that of the character it pushes along, or at the end of
+// the text the one that was waiting there. Measured in Director with "Rot Blau"
+// coloured red and blue over black: an X after it came out black, a Y before it
+// red, and the other letters kept their colours.
+void TextXtraCastMember::insertText(uint32 pos, const Common::U32String &str) {
+	load();
+	pos = MIN<uint32>(pos, _text.size());
+
+	for (auto &run : _styles.runs)
+		if (run.offset > pos)
+			run.offset += str.size();
+	for (auto &paragraph : _styles.paragraphs)
+		if (paragraph.offset > pos)
+			paragraph.offset += str.size();
+
+	_text = _text.substr(0, pos) + str + _text.substr(pos);
+	buildFormattedText();
+	setModified(true);
+}
+
 void TextXtraCastMember::setField(int field, const Datum &d) {
 	switch (field) {
 	case kTheText:
@@ -1315,9 +1336,9 @@ bool TextXtraCastMember::setChunkField(int field, int start, int end, const Datu
 
 	if (start >= 0 && !_styles.runs.empty() && to > from) {
 		splitStyleRunAt(_styles, from);
-		// Nothing follows the end of the text, so nothing to split off there.
-		if (to < _text.size())
-			splitStyleRunAt(_styles, to);
+		// Also at the end of the text: what is added there later has the style
+		// from before, not the new colour
+		splitStyleRunAt(_styles, to);
 
 		for (uint i = 0; i < _styles.runs.size(); i++) {
 			if (_styles.runs[i].offset < from)
