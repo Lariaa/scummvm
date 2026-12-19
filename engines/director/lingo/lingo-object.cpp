@@ -1432,11 +1432,13 @@ static void imageBlit(Graphics::ManagedSurface *dst, const Common::Rect &destRec
 
 	for (int y = clipped.top; y < clipped.bottom; y++) {
 		int sy = srcRect.top + (y - destRect.top) * srcRect.height() / destRect.height();
-		sy = CLIP<int>(sy, 0, src->h - 1);
+		if (sy < 0 || sy >= src->h)
+			continue;
 
 		for (int x = clipped.left; x < clipped.right; x++) {
 			int sx = srcRect.left + (x - destRect.left) * srcRect.width() / destRect.width();
-			sx = CLIP<int>(sx, 0, src->w - 1);
+			if (sx < 0 || sx >= src->w)
+				continue;
 
 			int coverage = opts.blend;
 			if (opts.mask) {
@@ -1571,10 +1573,9 @@ void LM::m_imageCopyPixels(int nargs) {
 		}
 	}
 
-	Common::Rect srcRect = imageRect(srcRectD);
-	srcRect.clip(Common::Rect(src->_surface->w, src->_surface->h));
-
-	imageBlit(me->_surface, imageRect(destD), src->_surface, srcRect, opts);
+	// A source rectangle that reaches beyond the source is not clipped here: the
+	// part that is there would be stretched over the whole destination.
+	imageBlit(me->_surface, imageRect(destD), src->_surface, imageRect(srcRectD), opts);
 	me->flush();
 }
 
