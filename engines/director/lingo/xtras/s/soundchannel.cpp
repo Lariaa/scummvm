@@ -58,6 +58,7 @@ namespace Director {
 const char *SoundChannelXtra::xlibName = "SoundChannel";
 const XlibFileDesc SoundChannelXtra::fileNames[] = {
 	{ "Sound Control",   nullptr },	// on-disk Xtra filename (Sound Control.x32)
+	{ "SOUND_CONTROL",   nullptr },	// as on Oscar's workshop CD
 	{ "soundchannel",    nullptr },
 	{ nullptr,        nullptr },
 };
