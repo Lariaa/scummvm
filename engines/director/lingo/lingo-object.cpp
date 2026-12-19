@@ -1440,8 +1440,13 @@ static void imageBlit(Graphics::ManagedSurface *dst, const Common::Rect &destRec
 
 			int coverage = opts.blend;
 			if (opts.mask) {
-				int mx = sx + opts.maskOffset.x;
-				int my = sy + opts.maskOffset.y;
+				// #maskOffset is where in the source the mask lies, counted
+				// from the source's top left corner. The magnifying glass of
+				// Kommissar Kugelblitz passes the corner of the piece it cuts
+				// out of the photo with it; added instead, the mask lay beside
+				// that piece and the glass stayed as it was drawn.
+				int mx = sx - opts.maskOffset.x;
+				int my = sy - opts.maskOffset.y;
 				// Beyond the mask nothing is copied.
 				if (mx < 0 || my < 0 || mx >= opts.mask->w || my >= opts.mask->h)
 					continue;
