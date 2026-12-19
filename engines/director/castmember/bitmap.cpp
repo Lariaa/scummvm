@@ -1034,7 +1034,22 @@ void BitmapCastMember::createMatte() {
 			byte r, g, b;
 			tmp.format.colorToRGB(corner, r, g, b);
 
-			if (corner != whiteColor && r >= 0xe0 && g >= 0xe0 && b >= 0xe0) {
+			// A picture whose edges show pure white has that for its paper, and
+			// the corner is just the picture. The street of Kommissar
+			// Kugelblitz (3001.dxr, 800x342) has 1064 pixels of pure white along
+			// its edges and one tone of its sky, 0xf7f7f7, in the corner: keyed
+			// by that the white stayed as a block on the road and the sky had
+			// holes.
+			int corners = 0, whites = 0;
+			for (int y = 0; y < tmp.h; y++) {
+				for (int x = 0; x < tmp.w; x += (y > 0 && y < tmp.h - 1 && x == 0 && tmp.w > 1) ? tmp.w - 1 : 1) {
+					uint32 color = tmp.getPixel(x, y);
+					corners += color == corner;
+					whites += color == whiteColor;
+				}
+			}
+
+			if (corner != whiteColor && corners > whites && r >= 0xe0 && g >= 0xe0 && b >= 0xe0) {
 				whiteColor = corner;
 				debugC(1, kDebugImages, "BitmapCastMember::createMatte(): cast %d, name %s has off-white paper in the corner; using 0x%08x as background", _castId, _name.c_str(), whiteColor);
 			}
