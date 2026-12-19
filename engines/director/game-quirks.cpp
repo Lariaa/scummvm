@@ -256,6 +256,16 @@ static void quirkThevius() {
 	g_director->_flashWallQuirk = true;
 }
 
+static void quirkKommissar1() {
+	// The navigation bar is sent to frame 22 on every change of scene and has to
+	// run on to 25, where the suitcase becomes a button. The Flash Asset Xtra
+	// only goes on if the movie was running (seen in its code), and at the pier
+	// the jump comes 0.45 seconds after the bar's 25 frames at 60 fps began: it
+	// rests by then, unless the computer is a slow one, and the handcuffs needed
+	// for the arrest are out of reach.
+	g_director->_flashGotoPlaysQuirk = true;
+}
+
 static void quirkVideoForWindowsPalette() {
 	g_director->_vfwPaletteHack = true;
 }
@@ -400,6 +410,10 @@ const struct Quirk {
 
 	// The player's ship gets stuck behind the walls of the minigames
 	{ "theviusraccoonus", Common::kPlatformWindows, &quirkThevius },
+
+	// The suitcase cannot be opened at the pier
+	{ "kommissar1", Common::kPlatformWindows, &quirkKommissar1 },
+	{ "kommissar1", Common::kPlatformMacintosh, &quirkKommissar1 },
 
 	// Noir is D5, but expects the XObject version to be used.
 	{ "noir", Common::kPlatformWindows, &quirkForceFileIOXObj },

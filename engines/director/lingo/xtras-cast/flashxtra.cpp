@@ -590,8 +590,12 @@ bool FlashXtraCastMember::callSprite(Channel *channel, const Common::String &nam
 				frame = _movie->findLabel(first.asString());
 			else if (first.type != VOID)
 				frame = MAX(first.asInt(), 1);
-			if (frame)
+			if (frame) {
+				// A movie at rest stays at rest, like in the original Xtra
+				if (g_director->_flashGotoPlaysQuirk)
+					player->setPlaying(true);
 				player->gotoFrame(frame);
+			}
 		} else if (name.equalsIgnoreCase("play")) {
 			player->setPlaying(true);
 		} else if (name.equalsIgnoreCase("stop") || name.equalsIgnoreCase("hold")) {

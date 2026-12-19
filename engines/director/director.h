@@ -317,6 +317,7 @@ public:
 	// used for quirks
 	byte _fpsLimit;
 	bool _flashWallQuirk = false;	// see quirkThevius()
+	bool _flashGotoPlaysQuirk = false;	// goToFrame sets a Flash movie at rest going
 	TimeDate _forceDate;
 	uint32 _loadSlowdownFactor;
 	uint32 _loadSlowdownCooldownTime;
