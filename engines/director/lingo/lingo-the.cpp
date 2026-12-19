@@ -816,7 +816,11 @@ Datum Lingo::getTheEntity(int entity, Datum &id, int field) {
 		d = (int)(_vm->getMacTicks() - movie->_lastEventTime);
 		break;
 	case kTheLastFrame:
-		d = (int)score->getFramesNum();
+		// Score::loadFrames() stops on the first frame it cannot load, which
+		// leaves _numFrames one past the last real frame. Oscar's Creative
+		// Workshop starts its apple game with `go(the lastFrame)`; Sz11.dxr has
+		// 283 frames, 284 lay past the end, and the movie stopped.
+		d = (int)score->getFramesNum() - 1;
 		break;
 	case kTheLastKey:
 		d = (int)(_vm->getMacTicks() - movie->_lastKeyTime);
