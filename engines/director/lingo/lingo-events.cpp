@@ -1118,7 +1118,7 @@ void Score::killScriptInstances(int frameNum) {
 	}
 }
 
-Datum Score::createScriptInstance(BehaviorElement *behavior) {
+Datum Score::createScriptInstance(BehaviorElement *behavior, int spriteNum) {
 	// Instantiate the behavior
 	ScriptContext *scr = _movie->getScriptContext(kScoreScript, behavior->memberID);
 
@@ -1128,30 +1128,39 @@ Datum Score::createScriptInstance(BehaviorElement *behavior) {
 		return Datum();
 	}
 
-	g_lingo->push(scr);
-	// A behavior without an `on new` of its own reaches the builtin, which runs
-	// to completion and leaves the instance on the stack. One that declares a
-	// handler gets a stack frame pushed instead -- and nothing ran it, so the
-	// arguments were consumed and the pop below took an empty stack. TKKG 10's
-	// "KP Checker" (script 33, `on new me, ...`) aborts the movie in frame 10
-	// that way. Drive the frame the way Lingo::executeHandler() does; with the
-	// builtin no frame is pushed and execute() returns at once.
-	int newFrame = g_lingo->_state->callstack.size();
-	LC::call("new", 1, true);
-	g_lingo->execute(newFrame);
+	// Director makes the instance itself and then runs the behaviour's own
+	// `on new`, if it has one, on it; what that handler returns does not
+	// matter. Kommissar Kugelblitz's "look behavior" (1001.dir, script 50, the
+	// eyes that follow the mouse) ends its `new` without `return me`, and
+	// reads me.spriteNum in it to note where the eye sits. Taking the handler's
+	// VOID as the instance dropped the behaviour 3200 times in one session.
+	AbstractObject *target = scr->clone();
+	Datum instance(target);
+	if (spriteNum > 0)
+		target->setProp("spriteNum", Datum(spriteNum), true);
 
-	// An aborted handler (an uncaught Lingo error, say) unwinds without leaving
-	// a return value behind.
-	if (g_lingo->_state->stack.empty()) {
-		warning("Score::createScriptInstance(): Behavior %s returned nothing", behavior->toString().c_str());
-		return Datum();
-	}
+	// Only a handler of the script's own: the builtin `new` would push
+	// whatever `me` the caller has, not this instance.
+	Symbol newSym = target->getMethod("new");
+	if (newSym.type == HANDLER) {
+		uint stackBefore = g_lingo->_state->stack.size();
+		g_lingo->push(instance);
+		// Drive the frame the way Lingo::executeHandler() does; a builtin
+		// pushes no frame and execute() returns at once. A bare execute() would
+		// run until the whole call stack is empty -- TKKG 10's "KP Checker"
+		// (script 33, `on new me, ...`) aborted the movie in frame 10 that way.
+		int newFrame = g_lingo->_state->callstack.size();
+		LC::call(newSym, 1, true);
+		g_lingo->execute(newFrame);
 
-	Datum instance = g_lingo->pop();
-
-	if (instance.type != OBJECT) {
-		warning("Score::createScriptInstance(): Could not instantiate behavior %s", behavior->toString().c_str());
-		return Datum();
+		// A handler that hands back an object of its own choosing gets its way
+		if (g_lingo->_state->stack.size() > stackBefore) {
+			Datum result = g_lingo->pop();
+			if (result.type == OBJECT)
+				instance = result;
+		}
+		while (g_lingo->_state->stack.size() > stackBefore)
+			g_lingo->pop();
 	}
 
 	debugC(1, kDebugLingoExec, "   Instantiated behavior %s", behavior->toString().c_str());
@@ -1331,7 +1340,7 @@ void Score::createScriptInstances(int frameNum) {
 			i, sprite->_behaviors.size(), channel->_startFrame, channel->_endFrame);
 
 		for (uint j = 0; j < sprite->_behaviors.size(); j++) {
-			Datum instance = createScriptInstance(&sprite->_behaviors[j]);
+			Datum instance = createScriptInstance(&sprite->_behaviors[j], i);
 
 			if (instance.type != OBJECT) {
 				if (!instance.isVoid())

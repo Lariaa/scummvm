@@ -151,7 +151,7 @@ public:
 	// They live in lingo/lingo-events.cpp
 	void killScriptInstances(int frameNum);
 	void createScriptInstances(int frameNum);
-	Datum createScriptInstance(BehaviorElement *behavior);
+	Datum createScriptInstance(BehaviorElement *behavior, int spriteNum = 0);
 
 private:
 	bool isWaitingForNextFrame();
